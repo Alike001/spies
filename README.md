@@ -58,7 +58,7 @@ Higher rank wins; equal ranks both fall. A **Spy** beats Sergeant and above, but
 | Stalling | `claimTimeout` after 10 minutes of inactivity |
 | "Trust me" | Replay & Verify re-checks every verdict after the game |
 
-## Halal by design: sponsored prizes, never stakes
+## Sponsored prizes: players never pay to play
 
 Players never pay to play and never wager. A **third party** (a fan, club or brand) can sponsor a confidential cUSDT prize (ERC-7984) for the winner. Players cannot sponsor their own game, the amount stays encrypted, and if the computer wins the prize is refunded to the sponsor.
 

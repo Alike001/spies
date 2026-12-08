@@ -59,7 +59,7 @@ export default function Home() {
               Learn in 1 minute
             </Link>
           </div>
-          <p className="mt-6 text-xs text-muted">Free to play · halal & family-friendly · no gambling, ever</p>
+          <p className="mt-6 text-xs text-muted">Free to play · no stakes · learn without a wallet</p>
         </div>
         <HeroBoard />
       </section>
