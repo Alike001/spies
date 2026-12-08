@@ -21,7 +21,7 @@ export default function PlayPage() {
     setErr(null);
     setBusy(vsBot ? "bot" : "pvp");
     try {
-      const rc = await send("createGame", [vsBot], { viaWallet: true, gas: vsBot ? 6_000_000n : undefined });
+      const rc = await send("createGame", [vsBot], { viaWallet: true, gas: vsBot ? 14_000_000n : undefined });
       for (const log of rc.logs) {
         try {
           const ev = decodeEventLog({ abi: spiesAbi, data: log.data, topics: log.topics });

@@ -24,6 +24,7 @@ const config: HardhatUserConfig = {
   etherscan: {
     apiKey: vars.get("ETHERSCAN_API_KEY", ""), // single key = Etherscan API V2
   },
+  sourcify: { enabled: true },
   gasReporter: {
     currency: "USD",
     enabled: process.env.REPORT_GAS ? true : false,
