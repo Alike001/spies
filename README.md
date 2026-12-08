@@ -2,12 +2,15 @@
 
 **The war game where every piece is a secret.**
 
+[![Spies: the war game where every piece is a secret](docs/assets/landing.png)](https://github.com/Alike001/spies)
+
 Spies is a two-player strategy game (think chess, but every piece is face down). When two pieces clash, **the blockchain is the referee**: it compares the two encrypted ranks with Zama FHE and announces only who falls. Nobody sees your army: not your opponent, not a server, not us.
 
 - **Play:** _Vercel URL (coming)_
 - **Contract (Sepolia, verified):** [`0x6E5f4a92783996fFFF2eBFF1750c587D3B7144dF`](https://sepolia.etherscan.io/address/0x6E5f4a92783996fFFF2eBFF1750c587D3B7144dF)
 - **Prize token:** cUSDTMock (ERC-7984) [`0x4E7B06D78965594eB5EF5414c357ca21E1554491`](https://sepolia.etherscan.io/address/0x4E7B06D78965594eB5EF5414c357ca21E1554491)
 - **Video:** _(coming)_
+- **Learn in one minute (no wallet):** `/learn` · **Docs:** `/docs`
 
 ## The problem
 
@@ -29,6 +32,21 @@ Hidden-rank war games (the family of *Game of the Generals*) have always needed 
 
 ### Rules of battle
 Higher rank wins; equal ranks both fall. A **Spy** beats Sergeant and above, but a **Private** beats a Spy. Any piece captures the **Flag**.
+
+## Judging criteria, and where each is met
+
+| Criterion | Where to look |
+|---|---|
+| **Gameplay & UX** | One-minute Boot Camp (`/learn`); ready checklist (wallet → Sepolia → test ETH); one-tap session keys, so no wallet pop-ups while playing; battle stamps, sound, private guess tags; live games and spectating |
+| **Confidentiality** ("would it break if public?") | Ranks are `euint8` from the browser to the end of the game. Only verdicts are ever decrypted. If ranks were public, the game would be over before the first move. |
+| **Fairness** | Army Proof (legal army without decrypting it); KMS-signed verdicts checked by `FHE.checkSignatures`; the computer's army is chosen from `FHE.randEuint8`; Replay & Verify re-judges every battle |
+| **End-to-end on Sepolia** | Verified contract, real games #1 and #2 played on-chain (tx links above), app reads and writes live |
+| **Code quality** | 44 contract tests + 16 rule tests; the `Arbiter` library is reusable for any hidden-rank game; `scripts/play-round.ts` and `app/scripts/sdk-e2e.mts` exercise the real network |
+| **Real problem** | Hidden-rank games have always needed a third-person referee who sees both armies. Spies removes that person. |
+
+| Boot Camp | Lobby | Live board |
+|---|---|---|
+| ![Boot Camp](docs/assets/bootcamp.png) | ![Lobby](docs/assets/lobby.png) | ![Board](docs/assets/board.png) |
 
 ## Fairness
 
@@ -65,13 +83,13 @@ FHE cost of `sealArmy`: 12.0M HCU global / 1.3M depth (limits: 20M / 5M). A batt
 ## Repo layout
 
 ```
-contracts/   Hardhat + fhEVM: SpiesGame.sol, kit/Arbiter.sol, 44 tests
-app/         Next.js 15 + wagmi + RainbowKit + Zama React SDK
+contracts/   Hardhat + fhEVM: SpiesGame.sol, kit/Arbiter.sol, 44 tests, Sepolia scripts
+app/         Next.js 15 + wagmi + RainbowKit + Zama React SDK (pages: /, /learn, /play, /game/[id], /docs)
 ```
 
 ```bash
 cd contracts && npm install && npx hardhat test      # 44 passing
-cd app && pnpm install && pnpm dev
+cd app && npm install && npm test && npm run dev
 ```
 
 ## License
