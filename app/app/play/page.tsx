@@ -3,19 +3,19 @@
 import { errMsg } from "@/lib/game";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAccount } from "wagmi";
-import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { decodeEventLog } from "viem";
 import { spiesAbi } from "@/lib/abi";
 import { useSpiesWrite } from "@/hooks/useSpies";
+import { ReadyChecklist } from "@/components/ReadyChecklist";
+import { LiveGames } from "@/components/LiveGames";
 
 export default function PlayPage() {
-  const { isConnected } = useAccount();
   const { send } = useSpiesWrite();
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [joinId, setJoinId] = useState("");
+  const [ready, setReady] = useState(false);
 
   async function create(vsBot: boolean) {
     setErr(null);
@@ -54,22 +54,11 @@ export default function PlayPage() {
   return (
     <main className="mx-auto max-w-5xl px-4 py-14">
       <h1 className="font-display text-4xl font-extrabold tracking-tight">Choose your battle</h1>
-      <p className="mt-3 max-w-2xl text-muted">
-        Every game runs on Ethereum Sepolia. You&apos;ll need a little test ETH:{" "}
-        <a className="text-steel underline-offset-4 hover:underline" href="https://cloud.google.com/application/web3/faucet/ethereum/sepolia" target="_blank" rel="noreferrer">
-          free faucet ↗
-        </a>
-      </p>
+      <p className="mt-3 max-w-2xl text-muted">Every game is played on Ethereum Sepolia. Every battle is judged by encrypted computation.</p>
+      <ReadyChecklist onReady={setReady} />
 
-      {!isConnected ? (
-        <div className="mt-10 rounded-xl border border-line bg-surface p-8 text-center">
-          <p className="mb-5 text-muted">Connect a wallet to start. It is your identity on the board.</p>
-          <div className="inline-block">
-            <ConnectButton />
-          </div>
-        </div>
-      ) : (
-        <div className="mt-10 grid gap-4 md:grid-cols-3">
+      {(
+        <div className={`mt-8 grid gap-4 md:grid-cols-3 ${!ready ? "pointer-events-none opacity-50" : ""}`} aria-disabled={!ready}>
           <Card
             title="Vs the Computer"
             badge="Fastest"
@@ -107,6 +96,7 @@ export default function PlayPage() {
         </div>
       )}
       {err && <p className="mt-6 rounded-md border border-loss/40 bg-loss/10 px-4 py-3 text-sm text-loss">{err}</p>}
+      <LiveGames />
     </main>
   );
 }

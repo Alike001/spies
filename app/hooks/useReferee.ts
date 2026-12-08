@@ -4,14 +4,27 @@
  * (Army Proof, battle verdict, flag-run check), fetch its KMS-signed public decryption
  * and submit it. Anyone may submit; the contract checks the signature, so nobody can lie.
  */
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useDecryptPublicValues } from "@zama-fhe/react-sdk";
 import type { Hex } from "viem";
 import { Phase, useSpiesWrite, type GameView, type PieceView } from "./useSpies";
 import { judge, type VerdictCode, errMsg } from "@/lib/game";
 
 export type BattleEvent = { attacker: number; defender: number; verdict: VerdictCode; at: number };
+/** One entry of the referee feed: an encrypted value, its KMS-signed decryption, and the settling tx. */
+export type RefereeEntry = {
+  key: string;
+  kind: "proof" | "battle" | "flagrun";
+  label: string;
+  handle: string;
+  stage: "computing" | "decrypting" | "settling" | "settled" | "failed";
+  clear?: string;
+  proofBytes?: number;
+  tx?: string;
+  at: number;
+};
 
+const VERDICT_NAMES = ["ATTACKER WINS", "DEFENDER WINS", "BOTH FALL", "FLAG CAPTURED", "ATTACKER FLAG LOST"];
 const ZERO_HANDLE = "0x0000000000000000000000000000000000000000000000000000000000000000";
 
 export function useReferee(id: bigint, data: { game: GameView; pieces: PieceView[] } | undefined, mySide: 0 | 1 | null) {
@@ -21,6 +34,15 @@ export function useReferee(id: bigint, data: { game: GameView; pieces: PieceView
   const [lastBattle, setLastBattle] = useState<BattleEvent | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [feed, setFeed] = useState<RefereeEntry[]>([]);
+  const upsert = useCallback((e: Partial<RefereeEntry> & { key: string }) =>
+    setFeed((f) => {
+      const i = f.findIndex((x) => x.key === e.key);
+      if (i < 0) return [{ kind: "battle", label: "", handle: "", stage: "computing", at: Date.now(), ...e } as RefereeEntry, ...f].slice(0, 12);
+      const next = [...f];
+      next[i] = { ...next[i], ...e };
+      return next;
+    }), []);
 
   useEffect(() => {
     if (!data) return;
@@ -35,10 +57,14 @@ export function useReferee(id: bigint, data: { game: GameView; pieces: PieceView
           tasks.push({
             key: `prove-${side}-${h}`,
             run: async () => {
+              const key = `prove-${side}-${h}`;
               setStatus("The referee is checking the army is legal (without looking)…");
+              upsert({ key, kind: "proof", label: `Army Proof · ${side === mySide ? "your army" : "enemy army"}`, handle: h, stage: "decrypting" });
               const r = await publicDecrypt([h]);
               const legal = Boolean(r.clearValues[h as Hex]);
-              await send("proveArmy", [id, side, legal, r.decryptionProof], { game });
+              upsert({ key, stage: "settling", clear: legal ? "LEGAL" : "ILLEGAL", proofBytes: (r.decryptionProof.length - 2) / 2 });
+              const rc = await send("proveArmy", [id, side, legal, r.decryptionProof], { game });
+              upsert({ key, stage: "settled", tx: rc.transactionHash });
             },
           });
         }
@@ -50,12 +76,16 @@ export function useReferee(id: bigint, data: { game: GameView; pieces: PieceView
       tasks.push({
         key: `battle-${h}`,
         run: async () => {
+          const key = `battle-${h}`;
           setStatus("Battle! The referee is comparing two secret ranks…");
+          upsert({ key, kind: "battle", label: `Battle · piece ${game.attacker} → ${game.defender}`, handle: h, stage: "decrypting" });
           const r = await publicDecrypt([h]);
           const verdict = Number(r.clearValues[h as Hex]) as VerdictCode;
           setLastBattle({ attacker: game.attacker, defender: game.defender, verdict, at: Date.now() });
+          upsert({ key, stage: participant ? "settling" : "settled", clear: VERDICT_NAMES[verdict], proofBytes: (r.decryptionProof.length - 2) / 2 });
           if (participant) {
-            await send("resolveBattle", [id, verdict, r.decryptionProof], { game, gas: game.vsBot ? 3_000_000n : undefined });
+            const rc = await send("resolveBattle", [id, verdict, r.decryptionProof], { game, gas: game.vsBot ? 3_000_000n : undefined });
+            upsert({ key, stage: "settled", tx: rc.transactionHash });
           }
         },
       });
@@ -66,12 +96,17 @@ export function useReferee(id: bigint, data: { game: GameView; pieces: PieceView
       tasks.push({
         key: `flagrun-${h}`,
         run: async () => {
+          const key = `flagrun-${h}`;
           setStatus("Checking the runner really is the flag…");
+          upsert({ key, kind: "flagrun", label: "Flag run check", handle: h, stage: "decrypting" });
           const r = await publicDecrypt([h]);
-          await send("resolveFlagRun", [id, Boolean(r.clearValues[h as Hex]), r.decryptionProof], {
+          const isFlag = Boolean(r.clearValues[h as Hex]);
+          upsert({ key, stage: "settling", clear: isFlag ? "IS THE FLAG" : "NOT THE FLAG", proofBytes: (r.decryptionProof.length - 2) / 2 });
+          const rc = await send("resolveFlagRun", [id, isFlag, r.decryptionProof], {
             game,
             gas: game.vsBot ? 3_000_000n : undefined,
           });
+          upsert({ key, stage: "settled", tx: rc.transactionHash });
         },
       });
     }
@@ -85,13 +120,14 @@ export function useReferee(id: bigint, data: { game: GameView; pieces: PieceView
           const msg = errMsg(e);
           // Another participant may have submitted first: that's fine.
           if (!/NothingPending|NotSealed|reverted/i.test(msg)) setError(msg);
+          upsert({ key: t.key, stage: "failed" });
           setTimeout(() => busy.current.delete(t.key), 8000);
         })
         .finally(() => setStatus(null));
     }
-  }, [data, id, mySide, publicDecrypt, send]);
+  }, [data, id, mySide, publicDecrypt, send, upsert]);
 
-  return { lastBattle, status, error, clearBattle: () => setLastBattle(null) };
+  return { lastBattle, status, error, feed, clearBattle: () => setLastBattle(null) };
 }
 
 export { judge };

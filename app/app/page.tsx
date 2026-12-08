@@ -55,9 +55,9 @@ export default function Home() {
             >
               Play now
             </Link>
-            <a href="#how" className="rounded-md border border-line px-6 py-3 font-semibold transition hover:bg-raised">
-              How it works
-            </a>
+            <Link href="/learn" className="rounded-md border border-line px-6 py-3 font-semibold transition hover:bg-raised">
+              Learn in 1 minute
+            </Link>
           </div>
           <p className="mt-6 text-xs text-muted">Free to play · halal & family-friendly · no gambling, ever</p>
         </div>
@@ -131,7 +131,8 @@ export default function Home() {
           <span>Spies: built for the Zama Developer Program, Season 5 (Confidential Gaming).</span>
           <span className="flex gap-4">
             <a className="hover:text-text" href={explorerAddr(SPIES_ADDRESS)} target="_blank" rel="noreferrer">Contract ↗</a>
-            <a className="hover:text-text" href="https://github.com" target="_blank" rel="noreferrer">Source ↗</a>
+            <Link className="hover:text-text" href="/docs">Docs</Link>
+            <a className="hover:text-text" href="https://github.com/Alike001/spies" target="_blank" rel="noreferrer">Source ↗</a>
             <span>BSD-3-Clause-Clear</span>
           </span>
         </div>

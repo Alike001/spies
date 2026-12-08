@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { ConnectButton } from "@rainbow-me/rainbowkit";
 import { Logo } from "./Logo";
+import { MuteButton } from "./MuteButton";
 
 export function Header() {
   return (
@@ -19,9 +20,13 @@ export function Header() {
           <Link href="/play" className="rounded px-3 py-2 text-muted transition hover:bg-raised hover:text-text">
             Play
           </Link>
-          <Link href="/#how" className="hidden rounded px-3 py-2 text-muted transition hover:bg-raised hover:text-text sm:block">
-            How it works
+          <Link href="/learn" className="hidden rounded px-3 py-2 text-muted transition hover:bg-raised hover:text-text sm:block">
+            Boot Camp
           </Link>
+          <Link href="/docs" className="hidden rounded px-3 py-2 text-muted transition hover:bg-raised hover:text-text sm:block">
+            Docs
+          </Link>
+          <MuteButton />
           <div className="ml-2">
             <ConnectButton chainStatus="none" showBalance={false} accountStatus="address" />
           </div>

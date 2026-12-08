@@ -7,6 +7,7 @@ import { Board, type Tile } from "./Board";
 import { homeSquares, randomSetup, rankName, RANKS, errMsg } from "@/lib/game";
 import { SPIES_ADDRESS } from "@/lib/contracts";
 import { saveArmy } from "@/lib/army";
+import { play } from "@/lib/sound";
 import { sessionAccount, SESSION_TOPUP } from "@/lib/session";
 import { useSpiesWrite, isZero, type GameView } from "@/hooks/useSpies";
 import { usePublicClient, useWalletClient } from "wagmi";
@@ -83,6 +84,7 @@ export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; sid
       const mine: Record<number, number> = {};
       ranks.forEach((r, i) => (mine[side * 21 + i] = r));
       saveArmy(id.toString(), address, mine);
+      play("seal");
       setStep("Sealed. The referee is now checking your army is legal…");
     } catch (e) {
       setStep(null);

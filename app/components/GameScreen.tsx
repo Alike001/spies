@@ -9,12 +9,14 @@ import { Stamp } from "./Stamp";
 import { SetupPanel, Panel } from "./SetupPanel";
 import { VerifyPanel } from "./VerifyPanel";
 import { SponsorPanel } from "./SponsorPanel";
+import { RefereeFeed } from "./RefereeFeed";
+import { play } from "@/lib/sound";
 import { Phase, REASONS, isZero, useGame, useMySide, useSpiesWrite } from "@/hooks/useSpies";
 import { useReferee } from "@/hooks/useReferee";
 import { ARMY, COLS, ROWS, neighbours, rankName, rowOf, verdictText, Verdict, errMsg } from "@/lib/game";
 import { loadArmy } from "@/lib/army";
 import { loadNotes, saveNotes } from "@/lib/notes";
-import { BOT_ADDRESS, explorerAddr } from "@/lib/contracts";
+import { BOT_ADDRESS } from "@/lib/contracts";
 
 const short = (a: string) => (a.toLowerCase() === BOT_ADDRESS.toLowerCase() ? "Computer" : `${a.slice(0, 6)}…${a.slice(-4)}`);
 
@@ -39,6 +41,18 @@ export function GameScreen({ id: raw }: { id: string }) {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
   }, []);
+  const battleAt = ref.lastBattle?.at;
+  useEffect(() => {
+    const b = ref.lastBattle;
+    if (!b || !data) return;
+    const mineAtk = side !== null && Math.floor(b.attacker / ARMY) === side;
+    const mineDef = side !== null && Math.floor(b.defender / ARMY) === side;
+    const atkWon = b.verdict === Verdict.AttackerWins || b.verdict === Verdict.FlagCaptured;
+    const defWon = b.verdict === Verdict.DefenderWins || b.verdict === Verdict.AttackerFlagLost;
+    play("clash");
+    setTimeout(() => play((mineAtk && atkWon) || (mineDef && defWon) ? "win" : mineAtk || mineDef ? (b.verdict === Verdict.BothFall ? "fall" : "loss") : "fall"), 350);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [battleAt]);
   const sealedKey = `${data?.game.sealed_[0]}-${data?.game.sealed_[1]}`;
   useEffect(() => {
     if (!address) return;
@@ -103,9 +117,13 @@ export function GameScreen({ id: raw }: { id: string }) {
     if (selected !== null && targets.has(s)) {
       const piece = selected;
       setSelected(null);
+      play(occ ? "clash" : "move");
       return act(occ ? "Attacking…" : "Moving…", "move", [id, piece, s]);
     }
-    if (occ && isMine(occ - 1)) return setSelected(occ - 1 === selected ? null : occ - 1);
+    if (occ && isMine(occ - 1)) {
+      play("tap");
+      return setSelected(occ - 1 === selected ? null : occ - 1);
+    }
     if (occ && side !== null) return setNoteFor(occ - 1);
     setSelected(null);
   }
@@ -172,7 +190,12 @@ export function GameScreen({ id: raw }: { id: string }) {
         </Panel>
       )}
 
-      {game.phase === Phase.Setup && side !== null && <SetupPanel id={id} game={game} side={side} />}
+      {game.phase === Phase.Setup && side !== null && (
+        <div className="space-y-6">
+          <SetupPanel id={id} game={game} side={side} />
+          {ref.feed.length > 0 && <RefereeFeed feed={ref.feed} />}
+        </div>
+      )}
       {game.phase === Phase.Setup && side === null && <Panel title="Armies are being deployed">Both players are arranging their secret armies.</Panel>}
 
       {(game.phase === Phase.Playing || game.phase === Phase.Finished) && (
@@ -245,12 +268,25 @@ export function GameScreen({ id: raw }: { id: string }) {
                 <p className="text-sm">
                   <b>{game.winner === side ? "You" : short(game.players[game.winner] ?? "")}</b> won: {REASONS[game.reason] ?? ""}.
                 </p>
+                <a
+                  href={`https://x.com/intent/post?text=${encodeURIComponent(
+                    `${game.winner === side ? "I just won" : "I just played"} a game of Spies, the war game where every piece is a secret. The blockchain refereed every battle without seeing a single rank. 🔒 @zama #ZamaFHE`,
+                  )}&url=${encodeURIComponent(shareUrl)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-3 block rounded-md border border-line px-4 py-2 text-center text-sm font-semibold hover:bg-raised"
+                >
+                  Share on X
+                </a>
+                <Link href="/play" className="mt-2 block rounded-md bg-brass px-4 py-2 text-center text-sm font-semibold text-ink">
+                  Play again
+                </Link>
               </Panel>
             )}
+            <RefereeFeed feed={ref.feed} />
             {game.phase === Phase.Finished && <VerifyPanel id={id} game={game} pieces={pieces} onRevealed={setRevealed} />}
             <SponsorPanel id={id} game={game} side={side} />
             <p className="text-center text-xs text-muted">
-              <a href={explorerAddr(BOT_ADDRESS)} className="hidden">bot</a>
               Every move is an Ethereum transaction. Ranks never leave encryption.
             </p>
           </aside>
