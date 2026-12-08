@@ -1,0 +1,32 @@
+"use client";
+
+import Link from "next/link";
+import { ConnectButton } from "@rainbow-me/rainbowkit";
+import { Logo } from "./Logo";
+
+export function Header() {
+  return (
+    <header className="sticky top-0 z-40 border-b border-line/70 bg-ink/80 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
+        <Link href="/" className="group flex items-center gap-2.5">
+          <Logo className="h-7 w-7 transition-transform group-hover:-rotate-6" />
+          <span className="font-display text-xl font-extrabold tracking-tight">Spies</span>
+          <span className="hidden rounded bg-raised px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted sm:inline">
+            Sepolia
+          </span>
+        </Link>
+        <nav className="flex items-center gap-1 text-sm">
+          <Link href="/play" className="rounded px-3 py-2 text-muted transition hover:bg-raised hover:text-text">
+            Play
+          </Link>
+          <Link href="/#how" className="hidden rounded px-3 py-2 text-muted transition hover:bg-raised hover:text-text sm:block">
+            How it works
+          </Link>
+          <div className="ml-2">
+            <ConnectButton chainStatus="none" showBalance={false} accountStatus="address" />
+          </div>
+        </nav>
+      </div>
+    </header>
+  );
+}

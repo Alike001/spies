@@ -1,0 +1,32 @@
+import type { Metadata } from "next";
+import localFont from "next/font/local";
+import "./globals.css";
+import { Providers } from "./providers";
+import { Header } from "@/components/Header";
+
+// Self-hosted (latin subset, variable weight) so builds never depend on reaching Google Fonts.
+const figtree = localFont({ src: "./fonts/figtree.woff2", variable: "--font-figtree", weight: "400 700", display: "swap" });
+const bricolage = localFont({ src: "./fonts/bricolage.woff2", variable: "--font-bricolage", weight: "600 800", display: "swap" });
+
+export const metadata: Metadata = {
+  title: "Spies: the war game where every piece is a secret",
+  description:
+    "A hidden-rank strategy game on Zama FHE. The blockchain is the referee: it judges every battle without ever revealing a rank.",
+  openGraph: {
+    title: "Spies",
+    description: "The war game where every piece is a secret. The blockchain is the referee.",
+  },
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return (
+    <html lang="en">
+      <body className={`${figtree.variable} ${bricolage.variable} antialiased min-h-screen`}>
+        <Providers>
+          <Header />
+          {children}
+        </Providers>
+      </body>
+    </html>
+  );
+}

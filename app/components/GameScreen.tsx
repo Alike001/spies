@@ -1,0 +1,296 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useAccount } from "wagmi";
+import clsx from "clsx";
+import { Board, type Tile } from "./Board";
+import { Stamp } from "./Stamp";
+import { SetupPanel, Panel } from "./SetupPanel";
+import { VerifyPanel } from "./VerifyPanel";
+import { SponsorPanel } from "./SponsorPanel";
+import { Phase, REASONS, isZero, useGame, useMySide, useSpiesWrite } from "@/hooks/useSpies";
+import { useReferee } from "@/hooks/useReferee";
+import { ARMY, COLS, ROWS, neighbours, rankName, rowOf, verdictText, Verdict, errMsg } from "@/lib/game";
+import { loadArmy } from "@/lib/army";
+import { loadNotes, saveNotes } from "@/lib/notes";
+import { BOT_ADDRESS, explorerAddr } from "@/lib/contracts";
+
+const short = (a: string) => (a.toLowerCase() === BOT_ADDRESS.toLowerCase() ? "Computer" : `${a.slice(0, 6)}…${a.slice(-4)}`);
+
+export function GameScreen({ id: raw }: { id: string }) {
+  const id = useMemo(() => BigInt(raw.replace(/\D/g, "") || "0"), [raw]);
+  const { address } = useAccount();
+  const { data, isLoading, error } = useGame(id);
+  const game = data?.game;
+  const side = useMySide(game);
+  const ref = useReferee(id, data, side);
+  const { send } = useSpiesWrite();
+  const [selected, setSelected] = useState<number | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  const [actErr, setActErr] = useState<string | null>(null);
+  const [mine, setMine] = useState<Record<number, number>>({});
+  const [notes, setNotes] = useState<Record<number, number>>({});
+  const [noteFor, setNoteFor] = useState<number | null>(null);
+  const [revealed, setRevealed] = useState<Record<number, number>>({});
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const sealedKey = `${data?.game.sealed_[0]}-${data?.game.sealed_[1]}`;
+  useEffect(() => {
+    if (!address) return;
+    setMine(loadArmy(raw, address));
+    setNotes(loadNotes(raw, address));
+  }, [raw, address, sealedKey]);
+
+  if (isLoading) return <Shell><p className="text-muted">Loading game #{raw}…</p></Shell>;
+  if (error || !data || !game || game.phase === Phase.None)
+    return (
+      <Shell>
+        <p className="text-muted">Game #{raw} doesn&apos;t exist yet.</p>
+        <Link href="/play" className="mt-4 inline-block text-brass">← Back to the lobby</Link>
+      </Shell>
+    );
+
+  const { pieces, board } = data;
+  const perspective: 0 | 1 = side ?? 0;
+  const myTurn = side !== null && game.phase === Phase.Playing && game.turn === side && !game.battlePending && !game.claimPending;
+  const isMine = (p: number) => side !== null && Math.floor(p / ARMY) === side;
+
+  // Tiles
+  const tiles: Record<number, Tile> = {};
+  for (const p of pieces) {
+    if (!p.alive) continue;
+    if (board[p.square] !== p.index + 1) continue;
+    const pSide = Math.floor(p.index / ARMY);
+    const r = revealed[p.index];
+    if (side === null ? pSide === 0 : pSide === side) tiles[p.square] = { kind: "mine", piece: p.index, rank: r ?? mine[p.index] };
+    else tiles[p.square] = { kind: "enemy", piece: p.index, note: notes[p.index], revealed: r };
+  }
+
+  const sel = selected !== null ? pieces[selected] : null;
+  const targets = new Set<number>();
+  if (myTurn && sel && sel.alive) {
+    for (const t of neighbours(sel.square)) {
+      const occ = board[t];
+      if (occ === 0 || !isMine(occ - 1)) targets.add(t);
+    }
+  }
+  const flash = new Set<number>();
+  if (game.battlePending) {
+    flash.add(pieces[game.attacker]?.square);
+    flash.add(pieces[game.defender]?.square);
+  }
+
+  async function act(label: string, fn: string, args: unknown[], gas?: bigint) {
+    setPending(label);
+    setActErr(null);
+    try {
+      await send(fn, args, { game, gas: gas ?? (game!.vsBot ? 3_000_000n : undefined) });
+    } catch (e) {
+      setActErr(errMsg(e));
+    } finally {
+      setPending(null);
+    }
+  }
+
+  function onSquare(s: number) {
+    if (game!.phase !== Phase.Playing) return;
+    const occ = board[s];
+    if (selected !== null && targets.has(s)) {
+      const piece = selected;
+      setSelected(null);
+      return act(occ ? "Attacking…" : "Moving…", "move", [id, piece, s]);
+    }
+    if (occ && isMine(occ - 1)) return setSelected(occ - 1 === selected ? null : occ - 1);
+    if (occ && side !== null) return setNoteFor(occ - 1);
+    setSelected(null);
+  }
+
+  // Battle stamp text from my point of view
+  const lb = ref.lastBattle;
+  let stampText: string | null = null;
+  let tone: "win" | "loss" | "neutral" = "neutral";
+  if (lb && now - lb.at < 2600) {
+    const role = side === null ? "spectator" : isMine(lb.attacker) ? "attacker" : isMine(lb.defender) ? "defender" : "spectator";
+    stampText = verdictText(lb.verdict, role);
+    const iWon =
+      (role === "attacker" && (lb.verdict === Verdict.AttackerWins || lb.verdict === Verdict.FlagCaptured)) ||
+      (role === "defender" && (lb.verdict === Verdict.DefenderWins || lb.verdict === Verdict.AttackerFlagLost));
+    const iLost =
+      (role === "attacker" && (lb.verdict === Verdict.DefenderWins || lb.verdict === Verdict.AttackerFlagLost)) ||
+      (role === "defender" && (lb.verdict === Verdict.AttackerWins || lb.verdict === Verdict.FlagCaptured));
+    tone = iWon ? "win" : iLost ? "loss" : "neutral";
+  }
+
+  const selRank = sel ? mine[sel.index] : undefined;
+  const farRow = side === 0 ? ROWS - 1 : 0;
+  const canFlagRun =
+    myTurn && sel && selRank === 0 && rowOf(sel.square) === farRow &&
+    !neighbours(sel.square).some((t) => board[t] && !isMine(board[t] - 1));
+  const idle = game.lastActionAt ? Math.max(0, Math.floor(now / 1000) - game.lastActionAt) : 0;
+  const canTimeout =
+    side !== null && !game.vsBot && game.phase === Phase.Playing && game.turn !== side && !game.battlePending && idle > 600;
+
+  const opponent = side === null ? null : game.vsBot ? "Computer" : isZero(game.players[1 - side]) ? "waiting…" : short(game.players[1 - side]);
+  const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+
+  return (
+    <Shell>
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="text-xs uppercase tracking-widest text-muted">Game #{raw}{game.vsBot ? " · vs Computer" : ""}</p>
+          <h1 className="font-display text-3xl font-extrabold tracking-tight">
+            {game.phase === Phase.Lobby && "Waiting for an opponent"}
+            {game.phase === Phase.Setup && "Deploy your army"}
+            {game.phase === Phase.Playing && (side === null ? `Side ${game.turn === 0 ? "Gold" : "Steel"} to move` : myTurn ? "Your move" : game.battlePending ? "Battle!" : "Opponent's move")}
+            {game.phase === Phase.Finished && (side === null ? "Game over" : game.winner === side ? "You won 🏆" : "You lost")}
+          </h1>
+        </div>
+        <div className="flex items-center gap-3 text-sm">
+          <Chip color="bg-brass">{side === null ? short(game.players[0]) : "You"}</Chip>
+          <span className="text-muted">vs</span>
+          <Chip color="bg-steel">{side === null ? (game.vsBot ? "Computer" : short(game.players[1])) : opponent}</Chip>
+        </div>
+      </div>
+
+      {game.phase === Phase.Lobby && (
+        <Panel title="Invite a friend">
+          <p className="text-sm text-muted">Send this link. When they join, you both arrange your armies in secret.</p>
+          <div className="mt-3 flex gap-2">
+            <input readOnly value={shareUrl} className="flex-1 rounded-md border border-line bg-ink px-3 py-2 text-sm" />
+            <button onClick={() => navigator.clipboard.writeText(shareUrl)} className="rounded-md bg-brass px-4 py-2 text-sm font-semibold text-ink">Copy</button>
+          </div>
+          {side === null && address && (
+            <button onClick={() => act("Joining…", "join", [id])} className="mt-4 rounded-md bg-brass px-4 py-2 font-semibold text-ink">
+              Join this game
+            </button>
+          )}
+        </Panel>
+      )}
+
+      {game.phase === Phase.Setup && side !== null && <SetupPanel id={id} game={game} side={side} />}
+      {game.phase === Phase.Setup && side === null && <Panel title="Armies are being deployed">Both players are arranging their secret armies.</Panel>}
+
+      {(game.phase === Phase.Playing || game.phase === Phase.Finished) && (
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="relative">
+            <Board
+              tiles={tiles}
+              perspective={perspective}
+              selected={sel ? sel.square : null}
+              targets={targets}
+              flash={flash}
+              onSquare={onSquare}
+              disabled={!!pending || game.phase === Phase.Finished}
+            />
+            <Stamp text={stampText} tone={tone} />
+            {noteFor !== null && (
+              <NotePicker
+                current={notes[noteFor]}
+                onPick={(r) => {
+                  const next = { ...notes };
+                  if (r === null) delete next[noteFor];
+                  else next[noteFor] = r;
+                  setNotes(next);
+                  if (address) saveNotes(raw, address, next);
+                  setNoteFor(null);
+                }}
+              />
+            )}
+          </div>
+          <aside className="space-y-4">
+            {game.phase === Phase.Playing && (
+              <Panel title={myTurn ? "Your move" : "Status"}>
+                <p className="text-sm text-muted">
+                  {pending ??
+                    ref.status ??
+                    (myTurn
+                      ? sel
+                        ? `${selRank !== undefined ? rankName(selRank) : "Piece"} selected. Tap a highlighted square.`
+                        : "Tap one of your pieces, then a square next to it. Step onto an enemy to attack."
+                      : side === null
+                        ? "Spectating. Ranks are hidden from you too."
+                        : game.vsBot
+                          ? "The computer is thinking…"
+                          : "Waiting for your opponent.")}
+                </p>
+                {canFlagRun && (
+                  <button onClick={() => act("Claiming flag run…", "claimFlagRun", [id, sel!.index])} className="mt-3 w-full rounded-md bg-win px-4 py-2 font-semibold text-ink">
+                    🏁 Claim flag run
+                  </button>
+                )}
+                {canTimeout && (
+                  <button onClick={() => act("Claiming timeout…", "claimTimeout", [id])} className="mt-3 w-full rounded-md border border-line px-4 py-2 text-sm">
+                    Opponent idle {Math.floor(idle / 60)} min: claim the win
+                  </button>
+                )}
+                {side !== null && (
+                  <button
+                    onClick={() => confirm("Resign this game?") && act("Resigning…", "resign", [id])}
+                    className="mt-3 text-xs text-muted underline-offset-4 hover:text-loss hover:underline"
+                  >
+                    Resign
+                  </button>
+                )}
+                {(actErr || ref.error) && <p className="mt-3 break-words text-xs text-loss">{actErr || ref.error}</p>}
+                <p className="mt-4 text-xs text-muted">Move {game.moves} · Tap an enemy piece to tag your guess (private to you).</p>
+              </Panel>
+            )}
+            {game.phase === Phase.Finished && (
+              <Panel title="Result">
+                <p className="text-sm">
+                  <b>{game.winner === side ? "You" : short(game.players[game.winner] ?? "")}</b> won: {REASONS[game.reason] ?? ""}.
+                </p>
+              </Panel>
+            )}
+            {game.phase === Phase.Finished && <VerifyPanel id={id} game={game} pieces={pieces} onRevealed={setRevealed} />}
+            <SponsorPanel id={id} game={game} side={side} />
+            <p className="text-center text-xs text-muted">
+              <a href={explorerAddr(BOT_ADDRESS)} className="hidden">bot</a>
+              Every move is an Ethereum transaction. Ranks never leave encryption.
+            </p>
+          </aside>
+        </div>
+      )}
+    </Shell>
+  );
+}
+
+function NotePicker({ current, onPick }: { current?: number; onPick: (r: number | null) => void }) {
+  const opts = [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
+  return (
+    <div className="absolute inset-0 z-40 grid place-items-center bg-ink/70 backdrop-blur-sm" onClick={() => onPick(current ?? null)}>
+      <div className="w-72 rounded-xl border border-line bg-surface p-4" onClick={(e) => e.stopPropagation()}>
+        <p className="font-semibold">What do you think it is?</p>
+        <p className="text-xs text-muted">Only you see this tag.</p>
+        <div className="mt-3 grid grid-cols-3 gap-1.5">
+          {opts.map((r) => (
+            <button key={r} onClick={() => onPick(r)} className={clsx("rounded border px-2 py-1.5 text-xs", current === r ? "border-steel bg-steel/20" : "border-line hover:bg-raised")}>
+              {rankName(r)}
+            </button>
+          ))}
+        </div>
+        <button onClick={() => onPick(null)} className="mt-3 w-full text-xs text-muted hover:text-text">Clear tag</button>
+      </div>
+    </div>
+  );
+}
+
+function Chip({ color, children }: { color: string; children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1">
+      <span className={`h-2 w-2 rounded-full ${color}`} />
+      {children}
+    </span>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
+  return <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>;
+}
+
+export const _cols = COLS;

@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/* Spies design tokens (see research/docs/ux-spec.md). Locked: do not invent new colours. */
+@theme {
+  --color-ink: #0e0e0e;
+  --color-night: #141519;
+  --color-surface: #1c1e23;
+  --color-raised: #24262b;
+  --color-line: #34373e;
+  --color-brass: #ffd208; /* Zama yellow: you, primary actions */
+  --color-brass-dim: #b39305;
+  --color-steel: #7aa2ff; /* the enemy: hidden pieces */
+  --color-win: #3ddc97;
+  --color-loss: #ff5a5f;
+  --color-text: #f5f5f2;
+  --color-muted: #a3a6ad;
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-figtree), ui-sans-serif, sans-serif;
+  --radius-tile: 10px;
+}
+
+html,
+body {
+  background: var(--color-ink);
+  color: var(--color-text);
+}
+
+body {
+  font-family: var(--font-sans);
+  background-image:
+    radial-gradient(1200px 600px at 80% -10%, rgba(255, 210, 8, 0.07), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(122, 162, 255, 0.08), transparent 60%);
+  background-attachment: fixed;
+}
+
+.board-grid {
+  background-color: #111318;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+}
+
+.no-man {
+  background: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.025) 0 6px, transparent 6px 12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,180 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useAccount } from "wagmi";
+import { useEncrypt } from "@zama-fhe/react-sdk";
+import { Board, type Tile } from "./Board";
+import { homeSquares, randomSetup, rankName, RANKS, errMsg } from "@/lib/game";
+import { SPIES_ADDRESS } from "@/lib/contracts";
+import { saveArmy } from "@/lib/army";
+import { sessionAccount, SESSION_TOPUP } from "@/lib/session";
+import { useSpiesWrite, isZero, type GameView } from "@/hooks/useSpies";
+import { usePublicClient, useWalletClient } from "wagmi";
+
+export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; side: 0 | 1 }) {
+  const { address } = useAccount();
+  const { send } = useSpiesWrite();
+  const { mutateAsync: encrypt } = useEncrypt();
+  const { data: wallet } = useWalletClient();
+  const client = usePublicClient();
+  const [layout, setLayout] = useState(() => {
+    const r = randomSetup(side);
+    return new Map(r.squares.map((s, i) => [s, r.ranks[i]]));
+  });
+  const [picked, setPicked] = useState<number | null>(null);
+  const [oneTap, setOneTap] = useState(true);
+  const [step, setStep] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const home = useMemo(() => new Set(homeSquares(side)), [side]);
+
+  const tiles: Record<number, Tile> = {};
+  layout.forEach((rank, s) => (tiles[s] = { kind: "mine", piece: s, rank }));
+
+  function onSquare(s: number) {
+    if (!home.has(s)) return;
+    if (picked === null) return layout.has(s) && setPicked(s);
+    if (picked === s) return setPicked(null);
+    const next = new Map(layout);
+    const a = next.get(picked)!;
+    const b = next.get(s);
+    next.delete(picked);
+    if (b !== undefined) next.set(picked, b);
+    next.set(s, a);
+    setLayout(next);
+    setPicked(null);
+  }
+
+  async function seal() {
+    if (!address || !client || !wallet) return;
+    setErr(null);
+    try {
+      const session = sessionAccount(address);
+      const mySession = game.sessions[side];
+      let sender = address;
+      if (oneTap) {
+        if (mySession.toLowerCase() !== session.address.toLowerCase()) {
+          setStep("Turning on one-tap play (1/2: register the session key)…");
+          await send("setSession", [id, session.address], { viaWallet: true });
+        }
+        const bal = await client.getBalance({ address: session.address });
+        if (bal < SESSION_TOPUP / 2n) {
+          setStep("Turning on one-tap play (2/2: fund it with 0.003 test ETH)…");
+          const h = await wallet.sendTransaction({ to: session.address, value: SESSION_TOPUP });
+          await client.waitForTransactionReceipt({ hash: h });
+        }
+        sender = session.address;
+      } else if (!isZero(mySession) && mySession.toLowerCase() === session.address.toLowerCase()) {
+        sender = session.address;
+      }
+      const squares = [...layout.keys()];
+      const ranks = squares.map((s) => layout.get(s)!);
+      setStep("Encrypting your 21 ranks in this browser…");
+      const enc = await encrypt({
+        values: ranks.map((r) => ({ value: BigInt(r), type: "euint8" as const })),
+        contractAddress: SPIES_ADDRESS,
+        userAddress: sender,
+      });
+      setStep("Sealing your army on-chain…");
+      const fresh = { ...game, sessions: (sender === address ? game.sessions : side === 0 ? [session.address, game.sessions[1]] : [game.sessions[0], session.address]) as GameView["sessions"] };
+      await send("sealArmy", [id, squares, enc.encryptedValues, enc.inputProof], {
+        game: fresh,
+        viaWallet: sender === address,
+      });
+      const mine: Record<number, number> = {};
+      ranks.forEach((r, i) => (mine[side * 21 + i] = r));
+      saveArmy(id.toString(), address, mine);
+      setStep("Sealed. The referee is now checking your army is legal…");
+    } catch (e) {
+      setStep(null);
+      setErr(errMsg(e));
+    }
+  }
+
+  if (game.sealed_[side]) {
+    return (
+      <Panel title={game.proven[side] ? "Army proven legal ✓" : "Army sealed"}>
+        <p className="text-sm text-muted">
+          {game.proven[side]
+            ? game.proven[1 - side]
+              ? "Both armies are proven. The battle begins…"
+              : "Waiting for your opponent to seal their army."
+            : "The chain is checking your army has exactly the legal 21 pieces, without decrypting any of them."}
+        </p>
+        <ProofStrip proven={game.proven[side]} />
+      </Panel>
+    );
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div>
+        <Board tiles={tiles} perspective={side} selected={picked} homeRows={home} onSquare={onSquare} disabled={!!step} />
+        <p className="mt-2 text-center text-xs text-muted">Tap a piece, then tap another square in your 3 home rows to move or swap it.</p>
+      </div>
+      <Panel title="Arrange your army">
+        <p className="text-sm text-muted">
+          Only you will ever see this layout. Hide your <b className="text-brass">Flag</b> well. Your two <b className="text-brass">Spies</b> can take down any officer.
+        </p>
+        <button
+          onClick={() => {
+            const r = randomSetup(side);
+            setLayout(new Map(r.squares.map((s, i) => [s, r.ranks[i]])));
+          }}
+          disabled={!!step}
+          className="mt-4 w-full rounded-md border border-line px-4 py-2 text-sm font-semibold transition hover:bg-raised"
+        >
+          🎲 Shuffle a new layout
+        </button>
+        <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-md border border-line bg-ink/60 p-3 text-sm">
+          <input type="checkbox" checked={oneTap} onChange={(e) => setOneTap(e.target.checked)} className="mt-1 accent-[#FFD208]" />
+          <span>
+            <b>One-tap play</b>
+            <span className="block text-xs text-muted">A burner key in this browser signs your moves: no wallet pop-up every turn. Costs 0.003 test ETH.</span>
+          </span>
+        </label>
+        <button
+          onClick={seal}
+          disabled={!!step}
+          className="mt-4 w-full rounded-md bg-brass px-4 py-3 font-semibold text-ink shadow-lg shadow-brass/20 transition hover:bg-[#ffdc3d] disabled:opacity-70"
+        >
+          {step ? "Working…" : "Seal my army 🔒"}
+        </button>
+        {step && <p className="mt-3 text-xs text-brass">{step}</p>}
+        {err && <p className="mt-3 break-words text-xs text-loss">{err}</p>}
+        <details className="mt-5 text-xs text-muted">
+          <summary className="cursor-pointer select-none text-text">Ranks & rules</summary>
+          <ul className="mt-2 space-y-1">
+            {RANKS.slice().reverse().map((r) => (
+              <li key={r.rank} className="flex justify-between">
+                <span>{rankName(r.rank)}</span>
+                <span>×{r.count}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2">Higher rank wins. Equal ranks both fall. A Spy beats Sergeant and above, but a Private beats a Spy. Anyone captures the Flag.</p>
+        </details>
+      </Panel>
+    </div>
+  );
+}
+
+function ProofStrip({ proven }: { proven: boolean }) {
+  return (
+    <div className="mt-4 flex items-center gap-2 text-xs">
+      <span className="rounded bg-raised px-2 py-1">🔒 21 encrypted ranks</span>
+      <span className="text-muted">→</span>
+      <span className="rounded bg-raised px-2 py-1">Σ 8^rank (FHE)</span>
+      <span className="text-muted">→</span>
+      <span className={`rounded px-2 py-1 ${proven ? "bg-win/15 text-win" : "animate-pulse bg-raised"}`}>{proven ? "legal ✓" : "checking…"}</span>
+    </div>
+  );
+}
+
+export function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-xl border border-line bg-surface p-5">
+      <h2 className="font-display text-lg font-bold">{title}</h2>
+      <div className="mt-2">{children}</div>
+    </section>
+  );
+}
