@@ -3,12 +3,13 @@
 import { motion } from "motion/react";
 import clsx from "clsx";
 import { COLS, ROWS, rankShort, rankName } from "@/lib/game";
+import { FlatPiece } from "./FlatPiece";
 
 export type Tile =
   | { kind: "mine"; piece: number; rank?: number }
   | { kind: "enemy"; piece: number; note?: number; revealed?: number };
 
-export function Board(props: {
+export type BoardProps = {
   tiles: Record<number, Tile>;
   /** 0 = you play from the bottom with rows 0..2; 1 = flipped. */
   perspective: 0 | 1;
@@ -18,7 +19,9 @@ export function Board(props: {
   homeRows?: Set<number>;
   onSquare?: (sq: number) => void;
   disabled?: boolean;
-}) {
+};
+
+export function Board(props: BoardProps) {
   const { tiles, perspective, selected, targets, flash, homeRows, onSquare, disabled } = props;
   const rows = Array.from({ length: ROWS }, (_, i) => (perspective === 0 ? ROWS - 1 - i : i));
   return (
@@ -62,7 +65,6 @@ export function Board(props: {
 
 function Piece({ tile, selected, attackable, flash }: { tile: Tile; selected?: boolean; attackable?: boolean; flash?: boolean }) {
   if (tile.kind === "mine") {
-    const known = tile.rank !== undefined;
     return (
       <motion.div
         layoutId={`p-${tile.piece}`}
@@ -70,17 +72,16 @@ function Piece({ tile, selected, attackable, flash }: { tile: Tile; selected?: b
         className={clsx(
           "absolute inset-[3px] grid place-items-center rounded-md border text-center font-bold leading-none shadow-sm",
           selected
-            ? "z-10 scale-[1.06] border-brass bg-brass text-ink shadow-brass/40"
-            : "border-brass/45 bg-gradient-to-br from-[#40371a] to-[#211d0c] text-brass",
-          tile.rank === 0 && !selected && "border-brass bg-gradient-to-br from-[#5b4b0e] to-[#2b2409]",
+            ? "z-10 scale-[1.06] border-brass bg-[#453c29] shadow-brass/40"
+            : "border-brass/45 bg-[#2e2921] text-brass",
+          tile.rank === 0 && !selected && "border-brass bg-[#3a3220]",
           flash && "animate-pulse ring-2 ring-brass",
         )}
       >
-        <span className="text-[clamp(7px,1.6vw,12px)] tracking-tight">{known ? rankShort(tile.rank!) : "•••"}</span>
+        <FlatPiece rank={tile.rank} />
       </motion.div>
     );
   }
-  const shown = tile.revealed ?? tile.note;
   return (
     <motion.div
       layoutId={`p-${tile.piece}`}
@@ -89,19 +90,13 @@ function Piece({ tile, selected, attackable, flash }: { tile: Tile; selected?: b
         "absolute inset-[3px] grid place-items-center rounded-md border font-bold leading-none",
         tile.revealed !== undefined
           ? "border-steel bg-[#22304f] text-text"
-          : "border-steel/40 bg-gradient-to-br from-[#26324d] to-[#161d2e] text-steel/80",
+          : "border-steel/40 bg-[#1c232f] text-steel/80",
         attackable && "ring-2 ring-loss/80",
         flash && "animate-pulse ring-2 ring-steel",
       )}
     >
-      {shown !== undefined ? (
-        <span className={clsx("text-[clamp(7px,1.6vw,12px)]", tile.revealed === undefined && "italic opacity-70")}>
-          {rankShort(shown)}
-          {tile.revealed === undefined && "?"}
-        </span>
-      ) : (
-        <span className="text-[clamp(9px,1.8vw,14px)]">?</span>
-      )}
+      <FlatPiece rank={tile.revealed} sealed={tile.revealed === undefined} />
+      {tile.revealed === undefined && tile.note !== undefined && <span className="absolute -right-1 -top-1 rounded-sm border border-[#b7a37a] bg-[#e8d7af] px-0.5 text-[7px] text-[#3b3326]">{rankShort(tile.note)}?</span>}
     </motion.div>
   );
 }

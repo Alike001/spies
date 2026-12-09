@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useAccount } from "wagmi";
 import clsx from "clsx";
-import { Board, type Tile } from "./Board";
+import { type Tile } from "./Board";
+import { GameBoard } from "./GameBoard";
 import { Stamp } from "./Stamp";
 import { SetupPanel, Panel } from "./SetupPanel";
 import { VerifyPanel } from "./VerifyPanel";
@@ -200,8 +201,8 @@ export function GameScreen({ id: raw }: { id: string }) {
 
       {(game.phase === Phase.Playing || game.phase === Phase.Finished) && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="relative">
-            <Board
+          <div className="relative min-w-0">
+            <GameBoard
               tiles={tiles}
               perspective={perspective}
               selected={sel ? sel.square : null}
