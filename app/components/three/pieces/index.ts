@@ -1,0 +1,1 @@
+export { Figurine } from "./Piece";

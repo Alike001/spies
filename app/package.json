@@ -11,28 +11,32 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@rainbow-me/rainbowkit": "2.2.11",
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@tanstack/react-query": "^5.90.0",
+    "@zama-fhe/react-sdk": "3.9.2",
+    "@zama-fhe/sdk": "3.9.2",
+    "clsx": "^2.1.1",
+    "motion": "^12.23.0",
+    "next": "15.5.29",
     "react": "19.1.0",
     "react-dom": "19.1.0",
-    "next": "15.5.29",
-    "@zama-fhe/sdk": "3.9.2",
-    "@zama-fhe/react-sdk": "3.9.2",
-    "wagmi": "^2.19.5",
+    "three": "^0.187.0",
     "viem": "^2.58.10",
-    "@rainbow-me/rainbowkit": "2.2.11",
-    "@tanstack/react-query": "^5.90.0",
-    "motion": "^12.23.0",
-    "clsx": "^2.1.1"
+    "wagmi": "^2.19.5"
   },
   "devDependencies": {
-    "typescript": "^5",
+    "@eslint/eslintrc": "^3",
+    "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@tailwindcss/postcss": "^4",
-    "tailwindcss": "^4",
+    "@types/three": "^0.187.0",
     "eslint": "^9",
     "eslint-config-next": "15.5.29",
-    "@eslint/eslintrc": "^3",
+    "tailwindcss": "^4",
+    "typescript": "^5",
     "vitest": "^3.2.4"
   }
 }
