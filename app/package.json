@@ -26,6 +26,9 @@
     "viem": "^2.58.10",
     "wagmi": "^2.19.5"
   },
+  "overrides": {
+    "cuer": "0.0.4"
+  },
   "devDependencies": {
     "@eslint/eslintrc": "^3",
     "@tailwindcss/postcss": "^4",
