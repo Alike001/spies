@@ -29,7 +29,7 @@ const steps = [
   ["Move", "One piece, one square per turn. The enemy sees where your pieces are, never what they are."],
   ["Battle", "Step onto an enemy and the blockchain referee compares encrypted ranks. Only the result is announced."],
   ["Win", "Capture the enemy flag, or march your own flag to the far side."],
-  ["Verify", "After the game, every rank is revealed and every battle is re-checked against its signed verdict."],
+  ["Verify", "After the game, anyone can reveal all ranks and re-check each battle against its signed verdict."],
 ];
 
 export default function Home() {
@@ -46,7 +46,7 @@ export default function Home() {
           <p className="mt-5 max-w-xl text-lg leading-relaxed text-muted">
             Spies is strategy like chess, but every piece is face down. When pieces clash, the{" "}
             <span className="text-text">blockchain is the referee</span>: it compares encrypted ranks and announces
-            only who falls. No third person. No server. Nobody sees your army, not even us.
+            only who falls. You know your army; your opponent and the public chain cannot read its ranks during play.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
@@ -59,7 +59,7 @@ export default function Home() {
               Learn in 1 minute
             </Link>
           </div>
-          <p className="mt-6 text-xs text-muted">Free to play · no stakes · learn without a wallet</p>
+          <p className="mt-6 text-xs text-muted">No entry fee or stakes · Sepolia gas required · learn without a wallet</p>
         </div>
         <HeroBoard />
       </section>
@@ -80,9 +80,9 @@ export default function Home() {
             ))}
           </div>
           <p className="mt-8 max-w-3xl text-muted">
-            <span className="font-semibold text-text">Spies removes the referee entirely.</span> Ranks are encrypted with
+            <span className="font-semibold text-text">Spies removes the rank-knowing referee.</span> Ranks are encrypted with
             Zama&apos;s Fully Homomorphic Encryption, so the chain can compare them <em>without decrypting them</em>.
-            Two people, anywhere, nothing to trust.
+            Two players can settle battles without trusting a server with both armies.
           </p>
         </div>
       </section>
@@ -104,7 +104,7 @@ export default function Home() {
         <div className="rounded-xl border border-line bg-surface p-6">
           <h3 className="font-display text-xl font-bold">What stays secret</h3>
           <ul className="mt-4 space-y-2 text-sm text-muted">
-            <li>🔒 Every rank, for the whole game, from everyone but its owner</li>
+            <li>🔒 Each rank during play, from everyone but its owner</li>
             <li>🔒 The computer&apos;s army: generated from on-chain FHE randomness, hidden even from the bot</li>
             <li>🔒 Sponsored prize amounts (confidential cUSDT)</li>
           </ul>
@@ -112,7 +112,7 @@ export default function Home() {
           <ul className="mt-4 space-y-2 text-sm text-muted">
             <li>👁 Where pieces stand and how they move</li>
             <li>👁 Each battle&apos;s verdict: exactly what a human referee would announce</li>
-            <li>👁 After the game: every rank, so anyone can verify every verdict</li>
+            <li>👁 After the game: anyone can reveal every rank to audit the verdicts</li>
           </ul>
         </div>
         <div className="rounded-xl border border-line bg-surface p-6">
@@ -121,7 +121,7 @@ export default function Home() {
             <li><span className="font-semibold text-text">Army Proof:</span> the chain checks your secret army has exactly the legal 21 pieces, without decrypting a single rank.</li>
             <li><span className="font-semibold text-text">Signed verdicts:</span> every battle result carries a threshold-KMS signature. A forged result is rejected on-chain.</li>
             <li><span className="font-semibold text-text">Replay & Verify:</span> after the game, re-check every battle yourself.</li>
-            <li><span className="font-semibold text-text">Sponsored prizes, never stakes:</span> a third party can fund a private cUSDT prize. Players never pay.</li>
+            <li><span className="font-semibold text-text">Sponsored prizes, never stakes:</span> a third party can fund a private test-token prize. Players only need Sepolia gas.</li>
           </ul>
         </div>
       </section>

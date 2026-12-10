@@ -271,7 +271,7 @@ export function GameScreen({ id: raw }: { id: string }) {
                 </p>
                 <a
                   href={`https://x.com/intent/post?text=${encodeURIComponent(
-                    `${game.winner === side ? "I just won" : "I just played"} a game of Spies, the war game where every piece is a secret. The blockchain refereed every battle without seeing a single rank. 🔒 @zama #ZamaFHE`,
+                    `${game.winner === side ? "I just won" : "I just played"} a game of Spies. The blockchain judged encrypted piece ranks, and every battle can be audited after the match. 🔒 @zama #ZamaFHE`,
                   )}&url=${encodeURIComponent(shareUrl)}`}
                   target="_blank"
                   rel="noreferrer"
@@ -288,7 +288,7 @@ export function GameScreen({ id: raw }: { id: string }) {
             {game.phase === Phase.Finished && <VerifyPanel id={id} game={game} pieces={pieces} onRevealed={setRevealed} />}
             <SponsorPanel id={id} game={game} side={side} />
             <p className="text-center text-xs text-muted">
-              Every move is an Ethereum transaction. Ranks never leave encryption.
+              Every move is a Sepolia transaction. Ranks stay hidden during play; a finished game can be audited.
             </p>
           </aside>
         </div>

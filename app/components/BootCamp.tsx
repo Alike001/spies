@@ -47,7 +47,7 @@ const L: Lesson[] = [
     ],
     mover: 1,
     target: sq(4, 4),
-    after: "The blockchain compared two encrypted ranks and announced only the result. In a real game you'd never learn what you beat. (Here: a Private.)",
+    after: "The blockchain compared two encrypted ranks and announced only the result. During a real match you would not learn what you beat. (Here: a Private.)",
     chain: "FHE.gt(0x8f3a…, 0x41d0…) → verdict 0xa9e2… → KMS-signed: ATTACKER WINS",
   },
   {

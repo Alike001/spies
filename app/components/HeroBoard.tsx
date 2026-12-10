@@ -90,7 +90,7 @@ export function HeroBoard() {
       </div>
       <p className="mt-3 text-center text-xs text-muted">
         {phase === "verdict"
-          ? "Your spy took down a general. Nobody saw either rank, not even us."
+          ? "Your spy took down a hidden general. Its rank stayed secret during the clash."
           : "Ranks are encrypted on-chain. The blockchain compares them and announces only the result."}
       </p>
     </div>

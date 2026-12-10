@@ -115,7 +115,7 @@ export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; sid
       </div>
       <Panel title="Arrange your army">
         <p className="text-sm text-muted">
-          Only you will ever see this layout. Hide your <b className="text-brass">Flag</b> well. Your two <b className="text-brass">Spies</b> can take down any officer.
+          Your opponent cannot read this layout during play. After the game, anyone may reveal it for an audit. Hide your <b className="text-brass">Flag</b> well. Your two <b className="text-brass">Spies</b> can take down any officer.
         </p>
         <button
           onClick={() => {

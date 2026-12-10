@@ -4,19 +4,20 @@
 
 [![Spies: the war game where every piece is a secret](docs/assets/landing.png)](https://github.com/Alike001/spies)
 
-Spies is a two-player strategy game (think chess, but every piece is face down). When two pieces clash, **the blockchain is the referee**: it compares the two encrypted ranks with Zama FHE and announces only who falls. Nobody sees your army: not your opponent, not a server, not us.
+Spies is a two-player strategy game (think chess, but every piece is face down). When two pieces clash, **the blockchain is the referee**: it compares encrypted ranks with Zama FHE and announces only the result. During play, you know your own ranks; your opponent and the public chain cannot read them. After the game, anyone can reveal all ranks for an audit.
 
-- **Play:** _Vercel URL (coming)_
+- **Play:** _Public demo deployment pending_
 - **Contract (Sepolia, verified):** [`0x6E5f4a92783996fFFF2eBFF1750c587D3B7144dF`](https://sepolia.etherscan.io/address/0x6E5f4a92783996fFFF2eBFF1750c587D3B7144dF)
 - **Prize token:** cUSDTMock (ERC-7984) [`0x4E7B06D78965594eB5EF5414c357ca21E1554491`](https://sepolia.etherscan.io/address/0x4E7B06D78965594eB5EF5414c357ca21E1554491)
-- **Video:** _(coming)_
+- **Verified Sepolia game:** [game #4 audit](https://sepolia.etherscan.io/tx/0xe785b1c522632fdb4dd8de9076dc1fd31c25ed87009fad7a2b0205eafd2547d6) · 18 moves, 4 battles, all verdicts matched
+- **Video:** _Real-person pitch recording pending_
 - **Learn in one minute (no wallet):** `/learn` · **Docs:** `/docs`
 
 ## The problem
 
 Hidden-rank war games (the family of *Game of the Generals*) have always needed a **third person**: an arbiter who looks at both pieces and announces the result. Players build electronic arbiters ([GGArbiter](https://github.com/tentenponce/GGArbiter): "tired of calling a person to be the arbiter?") and online servers, but each of these still sees both armies. Online, you trust the server every game.
 
-**Spies removes the referee.** Ranks are encrypted in your browser. The contract compares them *without decrypting them* (Fully Homomorphic Encryption), and only the verdict is made public, with a threshold-KMS signature the contract checks.
+**Spies removes the rank-knowing referee.** Ranks are encrypted in your browser. The contract compares them *without decrypting them* (Fully Homomorphic Encryption), and the battle verdict is made public with a threshold-KMS signature the contract checks.
 
 > Would it break if it were public? **Completely.** If ranks were visible on-chain, the game would be over before the first move.
 
@@ -28,7 +29,7 @@ Hidden-rank war games (the family of *Game of the Generals*) have always needed 
 4. **Move** one piece one square per turn. Squares are public; ranks are not.
 5. **Battle.** Moving onto an enemy makes the contract compute the verdict in FHE (`Arbiter.battle`), mark *only that verdict* publicly decryptable, and wait. Anyone can fetch the KMS-signed decryption and call `resolveBattle`; `FHE.checkSignatures` rejects forgeries.
 6. **Win** by capturing the flag, or by marching your own flag to the far row (`claimFlagRun`, checked in FHE).
-7. **Verify.** After the game, `revealForAudit` makes all 42 ranks public, and the app re-judges every battle against its signed on-chain verdict.
+7. **Verify.** After the game, anyone can call `revealForAudit` to make all 42 ranks public. The app then re-judges every battle against its signed on-chain verdict.
 
 ### Rules of battle
 Higher rank wins; equal ranks both fall. A **Spy** beats Sergeant and above, but a **Private** beats a Spy. Any piece captures the **Flag**.
@@ -38,9 +39,9 @@ Higher rank wins; equal ranks both fall. A **Spy** beats Sergeant and above, but
 | Criterion | Where to look |
 |---|---|
 | **Gameplay & UX** | One-minute Boot Camp (`/learn`); ready checklist (wallet → Sepolia → test ETH); one-tap session keys, so no wallet pop-ups while playing; battle stamps, sound, private guess tags; live games and spectating |
-| **Confidentiality** ("would it break if public?") | Ranks are `euint8` from the browser to the end of the game. Only verdicts are ever decrypted. If ranks were public, the game would be over before the first move. |
+| **Confidentiality** ("would it break if public?") | Ranks are `euint8` and hidden from opponents during play. Army legality, battle outcomes and flag-run checks reveal only their results. A post-game audit can reveal all ranks. If ranks were public during play, the hidden-rank game would break. |
 | **Fairness** | Army Proof (legal army without decrypting it); KMS-signed verdicts checked by `FHE.checkSignatures`; the computer's army is chosen from `FHE.randEuint8`; Replay & Verify re-judges every battle |
-| **End-to-end on Sepolia** | Verified contract, real games #1 and #2 played on-chain (tx links above), app reads and writes live |
+| **End-to-end on Sepolia** | Verified contract; game #4 reached 18 moves and 4 battles, finished by resignation, and passed both an independent verdict audit and the browser's Replay & Verify panel |
 | **Code quality** | 44 contract tests + 16 rule tests; the `Arbiter` library is reusable for any hidden-rank game; `scripts/play-round.ts` and `app/scripts/sdk-e2e.mts` exercise the real network |
 | **Real problem** | Hidden-rank games have always needed a third-person referee who sees both armies. Spies removes that person. |
 
@@ -58,9 +59,9 @@ Higher rank wins; equal ranks both fall. A **Spy** beats Sergeant and above, but
 | Stalling | `claimTimeout` after 10 minutes of inactivity |
 | "Trust me" | Replay & Verify re-checks every verdict after the game |
 
-## Sponsored prizes: players never pay to play
+## Sponsored prizes: no player stake or entry fee
 
-Players never pay to play and never wager. A **third party** (a fan, club or brand) can sponsor a confidential cUSDT prize (ERC-7984) for the winner. Players cannot sponsor their own game, the amount stays encrypted, and if the computer wins the prize is refunded to the sponsor.
+Players never stake or wager. They need Sepolia test ETH for transaction gas. A **third party** (a fan, club or brand) can sponsor a confidential test-token prize for the winner using the deployed `cUSDTMock` ERC-7984 wrapper. Players cannot sponsor their own game, the amount stays encrypted, and if the computer wins the prize is refunded to the sponsor. This test token is separate from Zama's program rewards.
 
 ## Built with Zama
 

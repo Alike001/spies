@@ -35,7 +35,7 @@ export default function Docs() {
         <p className="mt-4 text-lg text-muted">
           Spies is a two-player strategy game where every piece is face down. Ranks are encrypted with Zama&apos;s Fully
           Homomorphic Encryption (FHE), so the Ethereum contract can compare them <em>without decrypting them</em>. The
-          contract is the referee, and it is the only one: no person and no server ever sees both armies.
+          contract is the referee: during play, no person or server needs to see both armies. After the game, anyone may reveal ranks for an audit.
         </p>
 
         <Section id="start" title="Getting started">
@@ -82,9 +82,9 @@ export default function Docs() {
         <Section id="referee" title="How the referee works">
           <Steps
             items={[
-              ["Encrypt", "Your browser encrypts each rank (euint8) with the Zama SDK and sends it with a zero-knowledge input proof. Only you (and your session key) are allowed to decrypt your ranks."],
+              ["Encrypt", "Your browser encrypts each rank (euint8) with the Zama SDK and sends it with an input proof. During play, only you (and your session key) are allowed to decrypt your ranks."],
               ["Compare in FHE", "When pieces clash, Arbiter.battle() runs on the ciphertexts: comparisons, the Spy rule and the Flag rule, combined with FHE.select. The result is an encrypted verdict code."],
-              ["Decrypt only the verdict", "The contract marks that single verdict publicly decryptable. Zama's threshold KMS decrypts it and signs the result. The ranks themselves are never decrypted."],
+              ["Decrypt the verdict", "The contract marks that single verdict publicly decryptable. Zama's threshold KMS decrypts it and signs the result. The ranks stay hidden during play; a post-game audit can reveal them."],
               ["Verify the signature", "Anyone submits the result to resolveBattle(). FHE.checkSignatures() rejects anything the KMS didn't sign, so nobody (not even us) can fake a verdict."],
             ]}
           />
@@ -109,9 +109,9 @@ export default function Docs() {
 
         <Section id="fair" title="Fairness & security">
           <ul className="list-disc space-y-2 pl-5">
-            <li><b>No peeking:</b> ranks stay ciphertexts on-chain. ACLs allow only the owner (and their session key) to decrypt their own pieces.</li>
+            <li><b>No peeking during play:</b> ranks stay ciphertexts on-chain. ACLs allow only the owner (and their session key) to decrypt their own pieces until the post-game audit.</li>
             <li><b>No forged results:</b> every verdict, Army Proof and flag-run check carries a threshold-KMS signature verified by the contract.</li>
-            <li><b>A fair computer:</b> the bot&apos;s army is chosen with <code>FHE.randEuint8</code> from 8 legal layouts. The bot never sees its own ranks either.</li>
+            <li><b>Computer setup:</b> <code>FHE.randEuint8</code> selects one of eight legal army layouts on-chain. The bot does not read its own ranks; its move policy is public.</li>
             <li><b>Audit after the game:</b> <code>revealForAudit()</code> makes all 42 ranks public, and the Verify panel re-judges every battle against its signed verdict.</li>
             <li><b>Session keys</b> can only play your moves in that game. They hold a few cents of test ETH and live in your browser.</li>
           </ul>
@@ -119,8 +119,8 @@ export default function Docs() {
 
         <Section id="prizes" title="Sponsored prizes (never stakes)">
           <p>
-            Spies has no wagers. Players never pay to play. A <b>third party</b> (a fan, a club, a brand) can sponsor a prize in confidential
-            cUSDT (ERC-7984) for the winner of a game. The amount is encrypted, so only the sponsor and the winner can read it. Players can&apos;t
+            Spies has no wagers or entry fee; players need Sepolia test ETH for gas. A <b>third party</b> (a fan, a club, a brand) can sponsor a prize in the deployed
+            cUSDTMock test token (ERC-7984) for the winner of a game. The amount is encrypted, so only the sponsor and the winner can read it. Players can&apos;t
             sponsor their own game, and if the computer wins, the prize goes back to the sponsor.
           </p>
         </Section>
@@ -159,8 +159,8 @@ export default function Docs() {
           {[
             ["Why is a move ~20 seconds?", "Every move is a real Ethereum transaction, and battles also wait for the threshold KMS to decrypt the verdict. Spies is a thinking game, so the pace fits: think of it as correspondence chess."],
             ["What happens if I close the tab?", "Nothing is lost. The game lives on-chain; open the same link to continue. Your ranks are remembered in this browser and can always be decrypted again from the chain."],
-            ["Can the developers see my army?", "No. Only addresses you authorise can decrypt your ranks. The contract computes on ciphertexts."],
-            ["Is this gambling?", "No. Play is free and there are no stakes. Prizes, when they exist, are funded by third-party sponsors."],
+            ["Can the developers see my army?", "Not during play. Only addresses you authorise can decrypt your ranks then. After the game, anyone can publish the ranks for audit."],
+            ["Is this gambling?", "No. There is no stake or entry fee; Sepolia test ETH pays transaction gas. Prizes, when they exist, are funded by third-party sponsors."],
           ].map(([q, a]) => (
             <details key={q} className="mt-2 rounded-lg border border-line bg-surface px-4 py-3">
               <summary className="cursor-pointer font-semibold">{q}</summary>

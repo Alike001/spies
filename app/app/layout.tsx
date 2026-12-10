@@ -11,7 +11,7 @@ const bricolage = localFont({ src: "./fonts/bricolage.woff2", variable: "--font-
 export const metadata: Metadata = {
   title: "Spies: the war game where every piece is a secret",
   description:
-    "A hidden-rank strategy game on Zama FHE. The blockchain is the referee: it judges every battle without ever revealing a rank.",
+    "A hidden-rank strategy game on Zama FHE. The blockchain judges each battle without exposing piece ranks during play; finished games can be audited.",
   openGraph: {
     title: "Spies",
     description: "The war game where every piece is a secret. The blockchain is the referee.",

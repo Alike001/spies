@@ -24,7 +24,7 @@ export function RefereeFeed({ feed }: { feed: RefereeEntry[] }) {
       {feed.length === 0 ? (
         <p className="mt-2 text-sm text-muted">
           When pieces clash, you&apos;ll see the encrypted verdict here, then its KMS-signed decryption, then the signature check on-chain.
-          The ranks themselves are never decrypted.
+          Ranks stay hidden during play. After the game, anyone can reveal them for an audit.
         </p>
       ) : (
         <ol className="mt-3 space-y-2.5">
