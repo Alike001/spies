@@ -1,98 +1,73 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
-import { motion, AnimatePresence } from "motion/react";
+import type { Tile } from "./Board";
 
-/** A looping, illustrative mini-battle: your spy attacks a hidden enemy piece; the referee stamps the verdict. */
-const STEPS = ["idle", "move", "judging", "verdict"] as const;
+const BoardScene = dynamic(() => import("./three/BoardScene"), {
+  ssr: false,
+  loading: () => <div className="aspect-[9/7] animate-pulse rounded-xl bg-[#121416]" aria-label="Preparing the board illustration" />,
+});
 
+const TILES: Record<number, Tile> = {
+  0: { kind: "mine", piece: 0, rank: 0 },
+  2: { kind: "mine", piece: 1, rank: 2 },
+  4: { kind: "mine", piece: 2, rank: 11 },
+  6: { kind: "mine", piece: 3, rank: 3 },
+  8: { kind: "mine", piece: 4, rank: 1 },
+  10: { kind: "mine", piece: 5, rank: 5 },
+  12: { kind: "mine", piece: 6, rank: 2 },
+  14: { kind: "mine", piece: 7, rank: 9 },
+  16: { kind: "mine", piece: 8, rank: 2 },
+  19: { kind: "mine", piece: 9, rank: 1 },
+  21: { kind: "mine", piece: 10, rank: 14 },
+  23: { kind: "mine", piece: 11, rank: 6 },
+  25: { kind: "mine", piece: 12, rank: 2 },
+  48: { kind: "enemy", piece: 21 },
+  50: { kind: "enemy", piece: 22 },
+  54: { kind: "enemy", piece: 23 },
+  56: { kind: "enemy", piece: 24 },
+  58: { kind: "enemy", piece: 25 },
+  60: { kind: "enemy", piece: 26 },
+  63: { kind: "enemy", piece: 27 },
+  65: { kind: "enemy", piece: 28 },
+  67: { kind: "enemy", piece: 29 },
+  69: { kind: "enemy", piece: 30 },
+  71: { kind: "enemy", piece: 31 },
+};
+
+const BEATS = [
+  { number: "01", title: "Deploy", detail: "Only you know your army." },
+  { number: "02", title: "Clash", detail: "The encrypted ranks decide." },
+  { number: "03", title: "Verify", detail: "The signed result can be audited." },
+];
+
+/** An explicitly illustrative state of the actual 3D game board. */
 export function HeroBoard() {
-  const [step, setStep] = useState(0);
+  const [beat, setBeat] = useState(0);
   useEffect(() => {
-    const t = setInterval(() => setStep((s) => (s + 1) % STEPS.length), 1600);
-    return () => clearInterval(t);
+    const timer = window.setInterval(() => setBeat((current) => (current + 1) % BEATS.length), 3200);
+    return () => window.clearInterval(timer);
   }, []);
-  const phase = STEPS[step];
-  const cols = 7;
-  const rows = 5;
-  const enemy = new Set([1, 2, 4, 5, 8, 10, 12]);
-  const mine = new Set([22, 24, 26, 29, 30, 32, 33]);
-  const attackerFrom = 24;
-  const target = 10;
-  const attackerAt = phase === "idle" ? attackerFrom : 17;
 
   return (
-    <div className="relative rounded-2xl border border-line bg-surface/80 p-4 shadow-2xl shadow-black/50">
-      <div className="mb-3 flex items-center justify-between text-xs text-muted">
-        <span className="flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-steel" /> Enemy: ranks hidden
-        </span>
-        <span className="flex items-center gap-2">
-          You: only you see yours <span className="h-2 w-2 rounded-full bg-brass" />
-        </span>
+    <div className="hero-board relative min-w-0 overflow-hidden rounded-xl border border-[#665034] bg-[#0d0f13] shadow-[0_30px_90px_rgba(0,0,0,.55)]">
+      <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 bg-gradient-to-b from-[#0b0c10] to-transparent px-4 pb-8 pt-4 text-[10px] font-bold uppercase tracking-[.15em] sm:px-6">
+        <span className="text-[#f4e8ca]">The battlefield</span>
+        <span className="text-muted">Illustrative view</span>
       </div>
-      <div className="board-grid relative grid gap-1.5 rounded-xl p-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0,1fr))` }}>
-        {Array.from({ length: cols * rows }, (_, i) => {
-          const isEnemy = enemy.has(i) && !(phase === "verdict" && i === target);
-          const isMine = mine.has(i) && i !== attackerFrom;
-          const isAttacker = i === attackerAt;
-          return (
-            <div key={i} className="relative aspect-square rounded-md bg-white/[0.02]">
-              {isEnemy && (
-                <motion.div
-                  className={`absolute inset-0.5 rounded-md border border-steel/40 bg-gradient-to-br from-[#26324d] to-[#1a2236] ${
-                    i === target && phase === "judging" ? "ring-2 ring-brass" : ""
-                  }`}
-                  animate={i === target && phase === "judging" ? { x: [0, -2, 2, -2, 0] } : {}}
-                  transition={{ duration: 0.4, repeat: phase === "judging" ? Infinity : 0 }}
-                >
-                  <span className="absolute inset-0 grid place-items-center text-[10px] font-bold text-steel/70">?</span>
-                </motion.div>
-              )}
-              {isMine && (
-                <div className="absolute inset-0.5 grid place-items-center rounded-md border border-brass/40 bg-gradient-to-br from-[#3a3214] to-[#221e0d] text-[9px] font-bold text-brass">
-                  {["PVT", "CPT", "★★", "MAJ", "PVT", "FLG", "COL"][[22, 24, 26, 29, 30, 32, 33].indexOf(i)]}
-                </div>
-              )}
-              {isAttacker && (
-                <motion.div
-                  layoutId="attacker"
-                  className="absolute inset-0.5 z-10 grid place-items-center rounded-md border border-brass bg-brass text-[9px] font-extrabold text-ink"
-                >
-                  SPY
-                </motion.div>
-              )}
-            </div>
-          );
-        })}
-        <AnimatePresence mode="wait">
-          {(phase === "judging" || phase === "verdict") && (
-            <motion.div
-              key={phase}
-              initial={{ opacity: 0, scale: 1.4, rotate: -8 }}
-              animate={{ opacity: 1, scale: 1, rotate: -4 }}
-              exit={{ opacity: 0 }}
-              transition={{ type: "spring", stiffness: 260, damping: 18 }}
-              className="pointer-events-none absolute inset-0 grid place-items-center"
-            >
-              {phase === "judging" ? (
-                <span className="rounded-md border border-line bg-ink/90 px-4 py-2 text-sm font-semibold text-text">
-                  The referee is deciding…
-                </span>
-              ) : (
-                <span className="rounded-md border-4 border-win bg-ink/90 px-5 py-2 font-display text-3xl font-extrabold tracking-tight text-win">
-                  VICTORY
-                </span>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
+      <BoardScene tiles={TILES} perspective={0} disabled selected={beat === 1 ? 21 : null} targets={new Set()} flash={new Set()} />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#0b0c10] via-[#0b0c10]/90 to-transparent px-4 pb-4 pt-16 sm:px-6 sm:pb-6">
+        <div className="flex items-end justify-between gap-4">
+          <div aria-live="off">
+            <p className="text-[10px] font-bold uppercase tracking-[.2em] text-brass">{BEATS[beat].number} / {BEATS[beat].title}</p>
+            <p className="mt-1 font-display text-lg font-bold text-text sm:text-xl">{BEATS[beat].detail}</p>
+          </div>
+          <div className="hidden gap-1.5 sm:flex" aria-hidden="true">
+            {BEATS.map((item, i) => <span key={item.number} className={`h-1 w-6 rounded-full transition-colors ${i === beat ? "bg-brass" : "bg-white/20"}`} />)}
+          </div>
+        </div>
       </div>
-      <p className="mt-3 text-center text-xs text-muted">
-        {phase === "verdict"
-          ? "Your spy took down a hidden general. Its rank stayed secret during the clash."
-          : "Ranks are encrypted on-chain. The blockchain compares them and announces only the result."}
-      </p>
     </div>
   );
 }

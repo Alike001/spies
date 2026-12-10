@@ -52,72 +52,89 @@ export default function PlayPage() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-4 py-14">
-      <h1 className="font-display text-4xl font-extrabold tracking-tight">Choose your battle</h1>
-      <p className="mt-3 max-w-2xl text-muted">Every game is played on Ethereum Sepolia. Every battle is judged by encrypted computation.</p>
+    <main className="mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-8 lg:pt-16">
+      <p className="text-[11px] font-bold uppercase tracking-[.2em] text-brass">The war room · Ethereum Sepolia</p>
+      <div className="mt-3 flex flex-wrap items-end justify-between gap-5">
+        <div>
+          <h1 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Choose your operation.</h1>
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted sm:text-base">Deploy a sealed army, hunt the Flag, and let the encrypted referee judge every clash.</p>
+        </div>
+        <span className="border-l border-brass/60 pl-4 text-xs leading-relaxed text-muted">No entry fee or stakes<br />Sepolia test ETH pays gas</span>
+      </div>
       <ReadyChecklist onReady={setReady} />
 
-      {(
-        <div className={`mt-8 grid gap-4 md:grid-cols-3 ${!ready ? "pointer-events-none opacity-50" : ""}`} aria-disabled={!ready}>
-          <Card
-            title="Vs the Computer"
-            badge="Fastest"
-            body="The computer's army is generated on-chain from FHE randomness: even the bot can't see it. Great for learning."
-            action={busy === "bot" ? "Building its secret army…" : "Start a game"}
-            disabled={!!busy}
+      <section className="mt-12">
+        <div className="mb-4 flex items-baseline justify-between gap-4">
+          <h2 className="font-display text-2xl font-bold">Start a match</h2>
+          <span className="text-xs text-muted">Two ways to play</span>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <ModeCard
+            number="01"
+            title="Face the computer"
+            eyebrow="Solo · learn the board"
+            body="Start immediately. Encrypted randomness chooses the computer's army on-chain; its ranks stay hidden during play."
+            action={busy === "bot" ? "Building the sealed army…" : "Play the computer"}
+            disabled={!ready || !!busy}
             onClick={() => create(true)}
             primary
           />
-          <Card
+          <ModeCard
+            number="02"
             title="Challenge a friend"
-            body="Create a game and send the link. Neither of you can see the other's ranks. Nobody else can either."
-            action={busy === "pvp" ? "Creating…" : "Create game"}
-            disabled={!!busy}
+            eyebrow="Two players · one secret each"
+            body="Create a challenge link. Each of you arranges an encrypted army, then the game begins when both pass the Army Proof."
+            action={busy === "pvp" ? "Creating the match…" : "Create a challenge"}
+            disabled={!ready || !!busy}
             onClick={() => create(false)}
           />
-          <div className="flex flex-col rounded-xl border border-line bg-surface p-6">
-            <h2 className="font-display text-xl font-bold">Join a game</h2>
-            <p className="mt-2 flex-1 text-sm text-muted">Got a game number from a friend? Enter it here.</p>
-            <input
-              value={joinId}
-              onChange={(e) => setJoinId(e.target.value)}
-              inputMode="numeric"
-              placeholder="Game #"
-              className="mt-4 rounded-md border border-line bg-ink px-3 py-2.5 outline-none focus:border-brass"
-            />
-            <button
-              onClick={join}
-              disabled={!!busy}
-              className="mt-3 rounded-md border border-line px-4 py-2.5 font-semibold transition hover:bg-raised disabled:opacity-50"
-            >
-              {busy === "join" ? "Joining…" : "Join"}
-            </button>
-          </div>
         </div>
-      )}
+        {!ready && <p className="mt-3 text-xs text-muted">Complete the ready check above to start a match.</p>}
+      </section>
+
+      <section className="mt-10 flex flex-col gap-4 border-y border-line py-6 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="font-display text-xl font-bold">Have an invitation?</h2>
+          <p className="mt-1 text-sm text-muted">Enter the game number your friend sent you.</p>
+        </div>
+        <div className="flex w-full gap-2 sm:w-auto">
+          <input
+            aria-label="Game number"
+            value={joinId}
+            onChange={(e) => setJoinId(e.target.value)}
+            inputMode="numeric"
+            placeholder="Game #"
+            className="min-w-0 flex-1 rounded-md border border-line bg-surface px-4 py-2.5 outline-none focus:border-brass sm:w-40"
+          />
+          <button onClick={join} disabled={!ready || !!busy} className="rounded-md border border-[#766951] px-5 py-2.5 font-semibold transition hover:border-brass hover:bg-brass/5 disabled:cursor-not-allowed disabled:opacity-50">
+            {busy === "join" ? "Joining…" : "Join game"}
+          </button>
+        </div>
+      </section>
       {err && <p className="mt-6 rounded-md border border-loss/40 bg-loss/10 px-4 py-3 text-sm text-loss">{err}</p>}
       <LiveGames />
     </main>
   );
 }
 
-function Card(p: { title: string; body: string; action: string; onClick: () => void; disabled?: boolean; primary?: boolean; badge?: string }) {
+function ModeCard(p: { number: string; title: string; eyebrow: string; body: string; action: string; onClick: () => void; disabled?: boolean; primary?: boolean }) {
   return (
-    <div className={`flex flex-col rounded-xl border bg-surface p-6 ${p.primary ? "border-brass/50" : "border-line"}`}>
-      <div className="flex items-center justify-between">
-        <h2 className="font-display text-xl font-bold">{p.title}</h2>
-        {p.badge && <span className="rounded bg-brass/15 px-2 py-0.5 text-[11px] font-semibold text-brass">{p.badge}</span>}
+    <article className={`relative flex min-h-[250px] flex-col overflow-hidden rounded-xl border p-6 sm:p-7 ${p.primary ? "border-[#80652d] bg-[radial-gradient(circle_at_90%_5%,rgba(255,210,8,.12),transparent_48%),#1c1e23]" : "border-line bg-[radial-gradient(circle_at_90%_5%,rgba(122,162,255,.10),transparent_48%),#1c1e23]"}`}>
+      <div className="flex items-center justify-between gap-2">
+        <p className={`text-[11px] font-bold uppercase tracking-[.18em] ${p.primary ? "text-brass" : "text-steel"}`}>{p.eyebrow}</p>
+        <span className="font-display text-4xl font-extrabold text-white/10" aria-hidden="true">{p.number}</span>
       </div>
-      <p className="mt-2 flex-1 text-sm text-muted">{p.body}</p>
+      <h3 className="mt-3 font-display text-2xl font-bold sm:text-3xl">{p.title}</h3>
+      <p className="mt-3 max-w-md flex-1 text-sm leading-relaxed text-muted">{p.body}</p>
       <button
         onClick={p.onClick}
         disabled={p.disabled}
-        className={`mt-5 rounded-md px-4 py-2.5 font-semibold transition disabled:opacity-60 ${
-          p.primary ? "bg-brass text-ink hover:bg-[#ffdc3d]" : "border border-line hover:bg-raised"
+        className={`mt-6 self-start rounded-md px-5 py-2.5 font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+          p.primary ? "bg-brass text-ink hover:bg-[#ffe055]" : "border border-[#766951] hover:border-steel hover:bg-steel/5"
         }`}
       >
-        {p.action}
+        {p.action} <span aria-hidden="true">↗</span>
       </button>
-    </div>
+    </article>
   );
 }

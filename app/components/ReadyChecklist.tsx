@@ -72,23 +72,33 @@ export function ReadyChecklist({ onReady }: { onReady: (ready: boolean) => void 
 
   if (ready && trained) return null;
 
+  const active = ready ? 3 : steps.findIndex((step, i) => i < 3 && !step.done);
+  const current = steps[Math.max(0, active)];
+
   return (
-    <section className="mt-8 rounded-xl border border-line bg-surface p-5">
-      <h2 className="font-display text-lg font-bold">{ready ? "You're ready to play" : "Get ready in under a minute"}</h2>
-      <ol className="mt-4 grid gap-3 md:grid-cols-4">
+    <section className="mt-8 overflow-hidden rounded-xl border border-line bg-surface">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-4">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[.18em] text-brass">Before you deploy</p>
+          <h2 className="mt-1 font-display text-lg font-bold">{ready ? "Your war room is ready" : "Ready check"}</h2>
+        </div>
+        <span className="text-xs text-muted">{steps.slice(0, 3).filter((step) => step.done).length} of 3 essentials</span>
+      </div>
+      <ol className="grid grid-cols-2 border-b border-line sm:grid-cols-4">
         {steps.map((s, i) => (
-          <li key={s.title} className={clsx("rounded-lg border p-4", s.done ? "border-win/30 bg-win/[0.04]" : "border-line bg-ink/50")}>
-            <div className="flex items-center gap-2">
-              <span className={clsx("grid h-6 w-6 place-items-center rounded-full text-xs font-bold", s.done ? "bg-win text-ink" : "bg-raised text-muted")}>
-                {s.done ? "✓" : i + 1}
-              </span>
-              <span className="font-semibold">{s.title}</span>
-            </div>
-            <p className="mt-2 text-xs text-muted">{s.body}</p>
-            {s.action && <div className="mt-3">{s.action}</div>}
+          <li key={s.title} aria-current={i === active ? "step" : undefined} className={clsx("flex items-center gap-2.5 border-r border-t border-line px-3 py-3 text-xs sm:border-t-0 sm:px-4", i === active ? "bg-brass/[.08] text-text" : s.done ? "text-text" : "text-muted")}>
+            <span className={clsx("grid h-6 w-6 shrink-0 place-items-center rounded-full border font-bold", s.done ? "border-win bg-win text-ink" : i === active ? "border-brass text-brass" : "border-line text-muted")}>{s.done ? "✓" : i + 1}</span>
+            <span className="font-semibold leading-tight">{i === 3 ? "Learn (optional)" : s.title}</span>
           </li>
         ))}
       </ol>
+      <div className="flex flex-wrap items-center justify-between gap-4 px-5 py-4">
+        <div>
+          <p className="text-sm font-semibold">{current.title}</p>
+          <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">{current.body}</p>
+        </div>
+        {current.action && <div className="shrink-0">{current.action}</div>}
+      </div>
     </section>
   );
 }

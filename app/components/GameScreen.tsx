@@ -191,7 +191,7 @@ export function GameScreen({ id: raw }: { id: string }) {
             {game.phase === Phase.Lobby && "Waiting for an opponent"}
             {game.phase === Phase.Setup && "Deploy your army"}
             {game.phase === Phase.Playing && (game.battlePending ? "Battle in progress" : side === null ? `Side ${game.turn === 0 ? "Gold" : "Steel"} to move` : myTurn ? "Your move" : "Opponent's move")}
-            {game.phase === Phase.Finished && (side === null ? "Game over" : game.winner === side ? "You won 🏆" : "You lost")}
+            {game.phase === Phase.Finished && (side === null ? "Match complete" : game.winner === side ? "Victory" : "Defeat")}
           </h1>
         </div>
         <div className="flex items-center gap-3 text-sm">
@@ -200,6 +200,23 @@ export function GameScreen({ id: raw }: { id: string }) {
           <Chip color="bg-steel">{side === null ? (game.vsBot ? "Computer" : short(game.players[1])) : opponent}</Chip>
         </div>
       </div>
+
+      {game.phase === Phase.Finished && (
+        <section className={`mb-6 overflow-hidden rounded-xl border ${side !== null && game.winner !== side ? "border-loss/40 bg-[radial-gradient(circle_at_90%_10%,rgba(255,90,95,.13),transparent_50%),#1c1e23]" : "border-win/40 bg-[radial-gradient(circle_at_90%_10%,rgba(61,220,151,.13),transparent_50%),#1c1e23]"}`}>
+          <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-end sm:justify-between sm:p-8">
+            <div>
+              <p className={`text-[11px] font-bold uppercase tracking-[.2em] ${side !== null && game.winner !== side ? "text-loss" : "text-win"}`}>Final result · Game #{raw}</p>
+              <h2 className="mt-2 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">{side === null ? `${short(game.players[game.winner])} wins` : game.winner === side ? game.reason === 1 ? "Flag captured. Victory." : "Victory is yours." : "Your opponent wins."}</h2>
+              <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">{REASONS[game.reason] ?? "Match complete"}. The result is recorded on Sepolia. Open the audit to reveal ranks and check each signed battle verdict.</p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <a href="#verification" className="rounded-md border border-[#766951] px-4 py-2.5 text-sm font-semibold hover:border-brass hover:bg-brass/5">Replay & verify ↓</a>
+              <a href={`https://x.com/intent/post?text=${encodeURIComponent("I played Spies: a hidden-rank war game whose battles are judged on encrypted pieces. Check the Sepolia match and replay its proof.")}&url=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noreferrer" className="rounded-md border border-line px-4 py-2.5 text-sm font-semibold hover:bg-raised">Share match ↗</a>
+              <Link href="/play" className="rounded-md bg-brass px-4 py-2.5 text-sm font-bold text-ink hover:bg-[#ffe055]">Play again ↗</Link>
+            </div>
+          </div>
+        </section>
+      )}
 
       {game.phase === Phase.Lobby && (
         <Panel title="Invite a friend">
@@ -294,28 +311,8 @@ export function GameScreen({ id: raw }: { id: string }) {
                 <p className="mt-4 text-xs text-muted">Move {game.moves} · Tap an enemy piece to tag your guess (private to you).</p>
               </Panel>
             )}
-            {game.phase === Phase.Finished && (
-              <Panel title="Result">
-                <p className="text-sm">
-                  <b>{game.winner === side ? "You" : short(game.players[game.winner] ?? "")}</b> won: {REASONS[game.reason] ?? ""}.
-                </p>
-                <a
-                  href={`https://x.com/intent/post?text=${encodeURIComponent(
-                    `${game.winner === side ? "I just won" : "I just played"} a game of Spies. The blockchain judged encrypted piece ranks, and every battle can be audited after the match. 🔒 @zama #ZamaFHE`,
-                  )}&url=${encodeURIComponent(shareUrl)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-3 block rounded-md border border-line px-4 py-2 text-center text-sm font-semibold hover:bg-raised"
-                >
-                  Share on X
-                </a>
-                <Link href="/play" className="mt-2 block rounded-md bg-brass px-4 py-2 text-center text-sm font-semibold text-ink">
-                  Play again
-                </Link>
-              </Panel>
-            )}
             <RefereeFeed feed={ref.feed} />
-            {game.phase === Phase.Finished && <VerifyPanel id={id} game={game} pieces={pieces} onRevealed={setRevealed} />}
+            {game.phase === Phase.Finished && <div id="verification" className="scroll-mt-24"><VerifyPanel id={id} game={game} pieces={pieces} onRevealed={setRevealed} /></div>}
             <SponsorPanel id={id} game={game} side={side} />
             <p className="text-center text-xs text-muted">
               Every move is a Sepolia transaction. Ranks stay hidden during play; a finished game can be audited.

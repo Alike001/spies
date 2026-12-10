@@ -10,16 +10,16 @@ const PHASE = ["", "Waiting for player", "Deploying armies", "In battle", "Finis
 const ZERO = "0x0000000000000000000000000000000000000000";
 
 /** The most recent games, read straight from the contract: open lobbies to join, live battles to watch. */
-export function LiveGames() {
+export function LiveGames({ limit = 8 }: { limit?: number }) {
   const client = usePublicClient();
   const { address } = useAccount();
   const { data } = useQuery({
-    queryKey: ["spies", "live"],
+    queryKey: ["spies", "live", limit],
     enabled: !!client,
     refetchInterval: 15_000,
     queryFn: async () => {
       const count = Number(await client!.readContract({ address: SPIES_ADDRESS, abi: spiesAbi, functionName: "gameCount" }));
-      const ids = Array.from({ length: Math.min(8, count) }, (_, i) => BigInt(count - i));
+      const ids = Array.from({ length: Math.min(limit, count) }, (_, i) => BigInt(count - i));
       const games = await Promise.all(ids.map((id) => client!.readContract({ address: SPIES_ADDRESS, abi: spiesAbi, functionName: "getGame", args: [id] })));
       return { count, games: games.map((g, i) => ({ id: ids[i], g })) };
     },
@@ -27,27 +27,24 @@ export function LiveGames() {
   if (!data || data.count === 0) return null;
   const me = address?.toLowerCase();
   return (
-    <section className="mt-12">
-      <div className="flex items-end justify-between">
-        <h2 className="font-display text-2xl font-bold tracking-tight">Live on Sepolia</h2>
-        <span className="text-xs text-muted">{data.count} games played</span>
+    <section className="mt-10">
+      <div className="flex items-end justify-between gap-4">
+        <h2 className="font-display text-xl font-bold tracking-tight">From the chain</h2>
+        <span className="text-xs text-muted">{data.count} games created on Sepolia</span>
       </div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-4 divide-y divide-line border-y border-line">
         {data.games.map(({ id, g }) => {
           const phase = Number(g.phase);
           const mine = !!me && (g.players[0].toLowerCase() === me || g.players[1].toLowerCase() === me);
           const open = phase === 1 && !mine;
           return (
-            <Link key={id.toString()} href={`/game/${id}`} className="group rounded-xl border border-line bg-surface p-4 transition hover:-translate-y-0.5 hover:border-brass/40">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-mono text-muted">#{id.toString()}</span>
-                <span className={phase === 3 ? "text-win" : phase === 1 ? "text-brass" : "text-muted"}>● {PHASE[phase]}</span>
-              </div>
-              <p className="mt-2 font-semibold">{g.vsBot ? "Player vs Computer" : "Player vs Player"}</p>
-              <p className="mt-1 text-xs text-muted">
-                {Number(g.moves)} moves{g.sponsor !== ZERO ? " · 🎁 sponsored" : ""}
-              </p>
-              <p className="mt-3 text-sm font-semibold text-brass group-hover:underline">{mine ? "Resume →" : open ? "Join →" : phase === 4 ? "Replay & verify →" : "Watch →"}</p>
+            <Link key={id.toString()} href={`/game/${id}`} className="group grid grid-cols-[3rem_1fr_auto] items-center gap-3 py-4 transition hover:bg-white/[.025] sm:grid-cols-[4rem_1.4fr_1fr_5rem_9rem] sm:px-3">
+              <span className="font-mono text-sm font-semibold text-brass">#{id.toString()}</span>
+              <span className="text-sm font-semibold">{g.vsBot ? "Against the computer" : "Two-player match"}</span>
+              <span className={`hidden text-xs sm:block ${phase === 3 ? "text-win" : phase === 1 ? "text-brass" : "text-muted"}`}><span aria-hidden="true">● </span>{PHASE[phase]}</span>
+              <span className="hidden text-xs text-muted sm:block">{Number(g.moves)} moves</span>
+              <span className="text-right text-xs font-bold text-steel group-hover:text-brass">{mine ? "Resume ↗" : open ? "Join ↗" : phase === 4 ? "Replay & verify ↗" : "Watch ↗"}</span>
+              <span className="col-start-2 text-xs text-muted sm:hidden">{PHASE[phase]} · {Number(g.moves)} moves{g.sponsor !== ZERO ? " · Sponsored" : ""}</span>
             </Link>
           );
         })}

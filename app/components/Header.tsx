@@ -28,7 +28,7 @@ export function Header() {
           </Link>
           <MuteButton />
           <div className="ml-2">
-            <ConnectButton chainStatus="none" showBalance={false} accountStatus="address" />
+            <ConnectButton label="Connect" chainStatus="none" showBalance={false} accountStatus="address" />
           </div>
         </nav>
       </div>
