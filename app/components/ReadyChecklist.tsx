@@ -61,7 +61,7 @@ export function ReadyChecklist({ onReady }: { onReady: (ready: boolean) => void 
       done: trained,
       optional: true,
       title: "Boot Camp (optional)",
-      body: "Learn moves, battles and the Spy in one minute. Free, no wallet.",
+      body: "Learn moves, battles, the Spy and the referee in five quick lessons. Free, no wallet.",
       action: !trained && (
         <Link href="/learn" className="rounded-md border border-line px-3 py-1.5 text-sm hover:bg-raised">
           Start Boot Camp

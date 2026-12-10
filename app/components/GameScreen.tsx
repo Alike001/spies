@@ -11,8 +11,9 @@ import { SetupPanel, Panel } from "./SetupPanel";
 import { VerifyPanel } from "./VerifyPanel";
 import { SponsorPanel } from "./SponsorPanel";
 import { RefereeFeed } from "./RefereeFeed";
+import { FlatPiece } from "./FlatPiece";
 import { play } from "@/lib/sound";
-import { Phase, REASONS, isZero, useGame, useMySide, useSpiesWrite } from "@/hooks/useSpies";
+import { Phase, REASONS, isZero, useGame, useMySide, useSpiesWrite, type PieceView } from "@/hooks/useSpies";
 import { useReferee } from "@/hooks/useReferee";
 import { ARMY, COLS, ROWS, neighbours, rankName, rowOf, verdictText, Verdict, type VerdictCode, errMsg } from "@/lib/game";
 import { loadArmy } from "@/lib/army";
@@ -203,10 +204,10 @@ export function GameScreen({ id: raw }: { id: string }) {
 
       {game.phase === Phase.Finished && (
         <section className={`mb-6 overflow-hidden rounded-xl border ${side !== null && game.winner !== side ? "border-loss/40 bg-[radial-gradient(circle_at_90%_10%,rgba(255,90,95,.13),transparent_50%),#1c1e23]" : "border-win/40 bg-[radial-gradient(circle_at_90%_10%,rgba(61,220,151,.13),transparent_50%),#1c1e23]"}`}>
-          <div className="flex flex-col gap-5 p-6 sm:flex-row sm:items-end sm:justify-between sm:p-8">
+          <div className="flex flex-col gap-5 p-6 lg:flex-row lg:items-end lg:justify-between sm:p-8">
             <div>
               <p className={`text-[11px] font-bold uppercase tracking-[.2em] ${side !== null && game.winner !== side ? "text-loss" : "text-win"}`}>Final result · Game #{raw}</p>
-              <h2 className="mt-2 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">{side === null ? `${short(game.players[game.winner])} wins` : game.winner === side ? game.reason === 1 ? "Flag captured. Victory." : "Victory is yours." : "Your opponent wins."}</h2>
+              <h2 className="mt-2 font-display text-4xl font-extrabold tracking-tight sm:text-5xl">{side === null ? `${game.winner === 0 ? "Gold" : "Steel"} wins.` : game.winner === side ? game.reason === 1 ? "Flag captured. Victory." : "Victory is yours." : "Your opponent wins."}</h2>
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">{REASONS[game.reason] ?? "Match complete"}. The result is recorded on Sepolia. Open the audit to reveal ranks and check each signed battle verdict.</p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
@@ -311,6 +312,7 @@ export function GameScreen({ id: raw }: { id: string }) {
                 <p className="mt-4 text-xs text-muted">Move {game.moves} · Tap an enemy piece to tag your guess (private to you).</p>
               </Panel>
             )}
+            <CapturedPieces pieces={pieces} side={side} mine={mine} revealed={revealed} />
             <RefereeFeed feed={ref.feed} />
             {game.phase === Phase.Finished && <div id="verification" className="scroll-mt-24"><VerifyPanel id={id} game={game} pieces={pieces} onRevealed={setRevealed} /></div>}
             <SponsorPanel id={id} game={game} side={side} />
@@ -322,6 +324,27 @@ export function GameScreen({ id: raw }: { id: string }) {
       )}
     </Shell>
   );
+}
+
+function CapturedPieces({ pieces, side, mine, revealed }: { pieces: PieceView[]; side: 0 | 1 | null; mine: Record<number, number>; revealed: Record<number, number> }) {
+  const groups = [0, 1].map((army) => ({
+    label: side === null ? `${army === 0 ? "Gold" : "Steel"} lost` : army === side ? "Your losses" : "Enemy losses",
+    fallen: pieces.filter((piece) => !piece.alive && Math.floor(piece.index / ARMY) === army),
+    known: side !== null && army === side,
+  }));
+  return <Panel title="Fallen pieces">
+    <div className="space-y-4">
+      {groups.map((group) => <div key={group.label}>
+        <div className="mb-2 flex items-center justify-between text-xs"><span className="font-semibold text-muted">{group.label}</span><span className="font-mono text-muted">{group.fallen.length} / 21</span></div>
+        {group.fallen.length ? <div className="flex flex-wrap gap-1.5">
+          {group.fallen.map((piece) => {
+            const rank = revealed[piece.index] ?? (group.known ? mine[piece.index] : undefined);
+            return <span key={piece.index} aria-label={rank === undefined ? "Sealed fallen piece" : rankName(rank)} title={rank === undefined ? "Rank sealed until audit" : rankName(rank)} className={`grid h-10 w-9 place-items-center rounded border ${rank === undefined ? "border-steel/30 bg-steel/[.06]" : "border-brass/30 bg-brass/[.06]"}`}><FlatPiece rank={rank} sealed={rank === undefined} /></span>;
+          })}
+        </div> : <p className="text-xs text-muted/70">None yet</p>}
+      </div>)}
+    </div>
+  </Panel>;
 }
 
 function NotePicker({ current, onPick }: { current?: number; onPick: (r: number | null) => void }) {

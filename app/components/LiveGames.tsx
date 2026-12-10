@@ -27,7 +27,7 @@ export function LiveGames({ limit = 8 }: { limit?: number }) {
   if (!data || data.count === 0) return null;
   const me = address?.toLowerCase();
   return (
-    <section className="mt-10">
+    <section id="games" className="mt-10 scroll-mt-24">
       <div className="flex items-end justify-between gap-4">
         <h2 className="font-display text-xl font-bold tracking-tight">From the chain</h2>
         <span className="text-xs text-muted">{data.count} games created on Sepolia</span>

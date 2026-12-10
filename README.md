@@ -13,7 +13,7 @@ Spies is a two-player strategy game (think chess, but every piece is face down).
 - **Earlier full-round regression:** [game #4 audit](https://sepolia.etherscan.io/tx/0xe785b1c522632fdb4dd8de9076dc1fd31c25ed87009fad7a2b0205eafd2547d6) · 18 moves, 4 battles, finished by resignation
 - **Live battle proof:** [game #5 settlement](https://sepolia.etherscan.io/tx/0x0f2fa6b030718fa5aa1223ae7dcda9c86bdb75b07604d5105a1a734bcdf3aca4) · attacker wins, displayed by the battle cinematic after the chain confirmed the KMS-signed proof
 - **Video:** _Real-person pitch recording pending_
-- **Learn in one minute (no wallet):** `/learn` · **Docs:** `/docs`
+- **Learn in five quick lessons (no wallet):** `/learn` · **Docs:** `/docs`
 
 ## The problem
 
@@ -40,7 +40,7 @@ Higher rank wins; equal ranks both fall. A **Spy** beats Sergeant and above, but
 
 | Criterion | Where to look |
 |---|---|
-| **Gameplay & UX** | Procedural 3D figurines and playable board with a 2D fallback; battle camera, ciphertext ring and proof-stage cinematic; one-minute Boot Camp (`/learn`); ready checklist; one-tap session keys; sound, private guess tags and spectating |
+| **Gameplay & UX** | Procedural 3D figurines and playable board with a 2D fallback; battle camera, ciphertext ring and proof-stage cinematic; five-lesson Boot Camp (`/learn`); ready checklist; one-tap session keys; sound, private guess tags and spectating |
 | **Confidentiality** ("would it break if public?") | Ranks are `euint8` and hidden from opponents during play. Army legality, battle outcomes and flag-run checks reveal only their results. A post-game audit can reveal all ranks. If ranks were public during play, the hidden-rank game would break. |
 | **Fairness** | Army Proof (legal army without decrypting it); KMS-signed verdicts checked by `FHE.checkSignatures`; the computer's army is chosen from `FHE.randEuint8`; Replay & Verify re-judges every battle |
 | **End-to-end on Sepolia** | Verified contract; game #7 ended by a normal Flag capture after 9 moves and 4 battles. All 42 ranks were revealed after the match and all four verdicts matched an independent rules check. Game #4 also passed the browser Replay & Verify panel. |

@@ -3,9 +3,10 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { Board, type Tile } from "./Board";
+import { type Tile } from "./Board";
+import { GameBoard } from "./GameBoard";
 import { Stamp } from "./Stamp";
-import { judge, rankName, sq, Verdict, verdictText, type VerdictCode } from "@/lib/game";
+import { judge, sq, Verdict, verdictText, type VerdictCode } from "@/lib/game";
 import { play } from "@/lib/sound";
 
 type P = { id: number; sq: number; side: 0 | 1; rank: number };
@@ -78,6 +79,19 @@ const L: Lesson[] = [
     after: "Flag captured: game over. You can also win by sneaking your own Flag to the far row.",
     chain: "verdict = FLAG_CAPTURED → Finished(winner = you). A sponsored cUSDT prize would be paid now.",
   },
+  {
+    title: "5. Read the referee",
+    brief: "Try one more clash. In a live game, watch the feed move from encrypted comparison to KMS proof to the confirmed result.",
+    pieces: [
+      { id: 6, sq: sq(3, 4), side: 0, rank: 6 },
+      { id: 15, sq: sq(4, 4), side: 1, rank: 2 },
+      { id: 16, sq: sq(6, 2), side: 1, rank: 1 },
+    ],
+    mover: 6,
+    target: sq(4, 4),
+    after: "In a real match, the feed shows when the encrypted verdict is ready, when its KMS proof arrives, and when the settlement transaction confirms. Only then does the board update.",
+    chain: "Practice example: FHE verdict → KMS-signed decryption → signature checked on-chain → board updates.",
+  },
 ];
 
 export function BootCamp() {
@@ -144,7 +158,7 @@ export function BootCamp() {
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs uppercase tracking-widest text-brass">Boot Camp · free · no wallet</p>
-          <h1 className="font-display text-4xl font-extrabold tracking-tight">Learn Spies in one minute</h1>
+          <h1 className="font-display text-4xl font-extrabold tracking-tight">Learn Spies in five quick lessons</h1>
         </div>
         <div className="flex gap-1.5" aria-label="Progress">
           {L.map((l, n) => (
@@ -159,7 +173,7 @@ export function BootCamp() {
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="relative">
-          <Board tiles={tiles} perspective={0} selected={selected !== null ? mover?.sq : null} targets={targets} onSquare={onSquare} />
+          <GameBoard tiles={tiles} perspective={0} selected={selected !== null ? mover?.sq : null} targets={targets} onSquare={onSquare} />
           <Stamp text={stamp?.text ?? null} tone={stamp?.tone ?? "neutral"} />
         </div>
         <aside className="space-y-4">
@@ -168,7 +182,7 @@ export function BootCamp() {
             <p className="mt-2 text-muted">{done ? lesson.after : lesson.brief}</p>
             {done && (
               <div className="mt-4 rounded-md border border-line bg-ink/70 p-3 font-mono text-[11px] leading-relaxed text-steel">
-                <span className="mb-1 block font-sans text-[10px] uppercase tracking-widest text-muted">What the blockchain sees</span>
+                <span className="mb-1 block font-sans text-[10px] uppercase tracking-widest text-muted">Illustrative chain view · practice only</span>
                 {lesson.chain}
               </div>
             )}
@@ -179,7 +193,7 @@ export function BootCamp() {
             )}
             {done && last && (
               <div className="mt-4 space-y-2">
-                <p className="font-semibold text-win">Boot Camp complete 🎖️</p>
+                <p className="font-semibold text-win">Boot Camp complete</p>
                 <Link href="/play" className="block rounded-md bg-brass px-4 py-2.5 text-center font-semibold text-ink">
                   Play for real on Sepolia
                 </Link>
@@ -190,13 +204,13 @@ export function BootCamp() {
             )}
           </motion.section>
           <section className="rounded-xl border border-line bg-surface p-5 text-sm">
-            <h3 className="font-semibold">Ranks, strongest first</h3>
-            <p className="mt-2 text-xs leading-relaxed text-muted">
-              {[14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3].map((r) => rankName(r)).join(" › ")}
-            </p>
-            <p className="mt-2 text-xs text-muted">
-              Plus 6 Privates, 2 Spies and 1 Flag. Higher rank wins, equal ranks both fall, the Spy beats officers and the Private beats the Spy.
-            </p>
+            <h3 className="font-display text-lg font-bold">Keep these in mind</h3>
+            <ul className="mt-3 divide-y divide-line text-xs leading-relaxed text-muted">
+              <li className="py-2">Higher rank beats lower rank. Equal ranks both fall.</li>
+              <li className="py-2">A Spy beats officers, but a Private beats a Spy.</li>
+              <li className="py-2">Any piece captures the Flag.</li>
+            </ul>
+            <Link href="/docs#rules" className="mt-3 inline-block text-xs font-bold text-brass underline-offset-4 hover:underline">See all 15 ranks ↗</Link>
           </section>
           <p className="text-center text-xs text-muted">
             Practice runs in your browser. Real games run on Ethereum Sepolia.

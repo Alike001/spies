@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { useAccount } from "wagmi";
 import { useEncrypt } from "@zama-fhe/react-sdk";
-import { Board, type Tile } from "./Board";
+import { type Tile } from "./Board";
+import { GameBoard } from "./GameBoard";
 import { homeSquares, randomSetup, rankName, RANKS, errMsg } from "@/lib/game";
 import { SPIES_ADDRESS } from "@/lib/contracts";
 import { saveArmy } from "@/lib/army";
@@ -94,7 +95,7 @@ export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; sid
 
   if (game.sealed_[side]) {
     return (
-      <Panel title={game.proven[side] ? "Army proven legal ✓" : "Army sealed"}>
+      <Panel title={game.proven[side] ? "Army proven legal" : "Army sealed"}>
         <p className="text-sm text-muted">
           {game.proven[side]
             ? game.proven[1 - side]
@@ -110,22 +111,26 @@ export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; sid
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div>
-        <Board tiles={tiles} perspective={side} selected={picked} homeRows={home} onSquare={onSquare} disabled={!!step} />
-        <p className="mt-2 text-center text-xs text-muted">Tap a piece, then tap another square in your 3 home rows to move or swap it.</p>
+        <GameBoard tiles={tiles} perspective={side} selected={picked} homeRows={home} onSquare={onSquare} disabled={!!step} />
+        <p className="mt-3 text-center text-xs text-muted">Select a figurine, then choose another square in your three home rows to move or swap it.</p>
       </div>
-      <Panel title="Arrange your army">
-        <p className="text-sm text-muted">
-          Your opponent cannot read this layout during play. After the game, anyone may reveal it for an audit. Hide your <b className="text-brass">Flag</b> well. Your two <b className="text-brass">Spies</b> can take down any officer.
+      <Panel title="Deploy your army">
+        <p className="text-sm leading-relaxed text-muted">
+          Your opponent cannot read these ranks during play. After the game, anyone may reveal them for an audit.
         </p>
+        <div className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line text-xs">
+          <div className="bg-ink/80 p-3"><span className="font-bold text-brass">The Flag</span><span className="mt-1 block leading-relaxed text-muted">Hide it. Losing it ends the match.</span></div>
+          <div className="bg-ink/80 p-3"><span className="font-bold text-brass">Two Spies</span><span className="mt-1 block leading-relaxed text-muted">They defeat officers, but fall to Privates.</span></div>
+        </div>
         <button
           onClick={() => {
             const r = randomSetup(side);
             setLayout(new Map(r.squares.map((s, i) => [s, r.ranks[i]])));
           }}
           disabled={!!step}
-          className="mt-4 w-full rounded-md border border-line px-4 py-2 text-sm font-semibold transition hover:bg-raised"
+          className="mt-5 w-full rounded-md border border-line px-4 py-2.5 text-sm font-semibold transition hover:border-brass/60 hover:bg-raised"
         >
-          🎲 Shuffle a new layout
+          Shuffle layout
         </button>
         <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-md border border-line bg-ink/60 p-3 text-sm">
           <input type="checkbox" checked={oneTap} onChange={(e) => setOneTap(e.target.checked)} className="mt-1 accent-[#FFD208]" />
@@ -139,9 +144,9 @@ export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; sid
           disabled={!!step}
           className="mt-4 w-full rounded-md bg-brass px-4 py-3 font-semibold text-ink shadow-lg shadow-brass/20 transition hover:bg-[#ffdc3d] disabled:opacity-70"
         >
-          {step ? "Working…" : "Seal my army 🔒"}
+          {step ? "Sealing in progress…" : "Seal my army"}
         </button>
-        {step && <p className="mt-3 text-xs text-brass">{step}</p>}
+        {step && <p role="status" className="mt-3 rounded-md border border-brass/30 bg-brass/[.06] px-3 py-2 text-xs leading-relaxed text-brass">{step}</p>}
         {err && <p className="mt-3 break-words text-xs text-loss">{err}</p>}
         <details className="mt-5 text-xs text-muted">
           <summary className="cursor-pointer select-none text-text">Ranks & rules</summary>
@@ -163,7 +168,7 @@ export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; sid
 function ProofStrip({ proven }: { proven: boolean }) {
   return (
     <div className="mt-4 flex items-center gap-2 text-xs">
-      <span className="rounded bg-raised px-2 py-1">🔒 21 encrypted ranks</span>
+      <span className="rounded bg-raised px-2 py-1">21 encrypted ranks</span>
       <span className="text-muted">→</span>
       <span className="rounded bg-raised px-2 py-1">Σ 8^rank (FHE)</span>
       <span className="text-muted">→</span>

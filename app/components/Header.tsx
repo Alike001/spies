@@ -20,6 +20,9 @@ export function Header() {
           <Link href="/play" className="rounded px-3 py-2 text-muted transition hover:bg-raised hover:text-text">
             Play
           </Link>
+          <Link href="/play#games" className="hidden rounded px-3 py-2 text-muted transition hover:bg-raised hover:text-text lg:block">
+            Watch
+          </Link>
           <Link href="/learn" className="hidden rounded px-3 py-2 text-muted transition hover:bg-raised hover:text-text sm:block">
             Boot Camp
           </Link>

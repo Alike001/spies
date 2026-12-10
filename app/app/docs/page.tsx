@@ -37,10 +37,17 @@ export default function Docs() {
           Homomorphic Encryption (FHE), so the Ethereum contract can compare them <em>without decrypting them</em>. The
           contract is the referee: during play, no person or server needs to see both armies. After the game, anyone may reveal ranks for an audit.
         </p>
+        <div className="mt-7 flex flex-col gap-3 border-l-2 border-brass bg-surface px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[.16em] text-brass">Real Sepolia match</p>
+            <p className="mt-1 text-sm text-muted">Game #7 ended by a Flag capture after four signed battles. Replay its post-game audit.</p>
+          </div>
+          <Link href="/game/7" className="shrink-0 text-sm font-bold text-brass underline-offset-4 hover:underline">Open game #7 ↗</Link>
+        </div>
 
         <Section id="start" title="Getting started">
           <ol className="list-decimal space-y-2 pl-5">
-            <li>New to the game? Take the free <Link href="/learn" className="text-brass">Boot Camp</Link> (one minute, no wallet).</li>
+            <li>New to the game? Take the free <Link href="/learn" className="text-brass">Boot Camp</Link> (five quick lessons, no wallet).</li>
             <li>Install a wallet such as MetaMask and switch it to the <b>Sepolia</b> test network.</li>
             <li>Get free test ETH from a faucet (Google Cloud, Alchemy or Infura). 0.05 ETH is plenty for many games.</li>
             <li>Open <Link href="/play" className="text-brass">Play</Link>, connect, and start a game vs the computer, or invite a friend.</li>
@@ -53,8 +60,8 @@ export default function Docs() {
             The board is 9 columns × 8 rows. Each side has 21 pieces in its three home rows. On your turn, move one piece one square
             up, down, left or right. Moving onto an enemy piece starts a <b>battle</b>.
           </p>
-          <div className="mt-4 overflow-hidden rounded-lg border border-line">
-            <table className="w-full text-sm">
+          <div className="mt-4 overflow-x-auto rounded-lg border border-line">
+            <table className="w-full min-w-[480px] text-sm">
               <thead className="bg-raised text-left text-xs uppercase tracking-wider text-muted">
                 <tr><th className="px-3 py-2">Piece</th><th className="px-3 py-2">Count</th><th className="px-3 py-2">Notes</th></tr>
               </thead>
