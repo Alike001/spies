@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Board, type BoardProps } from "./Board";
+import type { BattleMoment } from "./BattleCinematic";
 
 const BoardScene = dynamic(() => import("./three/BoardScene"), {
   ssr: false,
   loading: () => <div className="grid aspect-[9/7] w-full place-items-center rounded-xl border border-line bg-[#121416] text-sm text-muted">Lighting the battlefield…</div>,
 });
 
-export function GameBoard(props: BoardProps) {
+export function GameBoard(props: BoardProps & { battle?: BattleMoment | null; cameraResetKey?: number }) {
   const [use3D, setUse3D] = useState(false);
   const [resetViewKey, setResetViewKey] = useState(0);
   useEffect(() => {
@@ -23,7 +24,7 @@ export function GameBoard(props: BoardProps) {
   }, []);
   if (!use3D) return <Board {...props} />;
   return <div className="relative min-w-0">
-    <BoardScene {...props} resetViewKey={resetViewKey} />
+    <BoardScene {...props} resetViewKey={resetViewKey + (props.cameraResetKey ?? 0)} />
     <button type="button" onClick={() => setResetViewKey((n) => n + 1)} className="absolute bottom-3 right-3 rounded-md border border-[#a38342]/60 bg-[#17181b]/90 px-3 py-1.5 text-xs font-semibold text-[#efe6d2] shadow-lg hover:bg-[#272729] focus-visible:outline-2 focus-visible:outline-brass">Reset view</button>
   </div>;
 }

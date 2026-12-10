@@ -21,6 +21,12 @@ export type RefereeEntry = {
   clear?: string;
   proofBytes?: number;
   tx?: string;
+  attacker?: number;
+  defender?: number;
+  from?: number;
+  to?: number;
+  verdict?: VerdictCode;
+  settledAt?: number;
   at: number;
 };
 
@@ -78,14 +84,14 @@ export function useReferee(id: bigint, data: { game: GameView; pieces: PieceView
         run: async () => {
           const key = `battle-${h}`;
           setStatus("Battle! The referee is comparing two secret ranks…");
-          upsert({ key, kind: "battle", label: `Battle · piece ${game.attacker} → ${game.defender}`, handle: h, stage: "decrypting" });
+          upsert({ key, kind: "battle", label: `Battle · piece ${game.attacker} → ${game.defender}`, handle: h, stage: "decrypting", attacker: game.attacker, defender: game.defender, from: data.pieces[game.attacker].square, to: data.pieces[game.defender].square });
           const r = await publicDecrypt([h]);
           const verdict = Number(r.clearValues[h as Hex]) as VerdictCode;
           setLastBattle({ attacker: game.attacker, defender: game.defender, verdict, at: Date.now() });
-          upsert({ key, stage: participant ? "settling" : "settled", clear: VERDICT_NAMES[verdict], proofBytes: (r.decryptionProof.length - 2) / 2 });
+          upsert({ key, stage: "settling", clear: VERDICT_NAMES[verdict], verdict, proofBytes: (r.decryptionProof.length - 2) / 2 });
           if (participant) {
             const rc = await send("resolveBattle", [id, verdict, r.decryptionProof], { game, gas: game.vsBot ? 3_000_000n : undefined });
-            upsert({ key, stage: "settled", tx: rc.transactionHash });
+            upsert({ key, stage: "settled", tx: rc.transactionHash, settledAt: Date.now() });
           }
         },
       });
@@ -126,6 +132,17 @@ export function useReferee(id: bigint, data: { game: GameView; pieces: PieceView
         .finally(() => setStatus(null));
     }
   }, [data, id, mySide, publicDecrypt, send, upsert]);
+
+  // A spectator can read the KMS verdict but cannot claim settlement until a real tx lands.
+  const battlePending = data?.game.battlePending;
+  const verdictHandle = data?.game.verdict;
+  useEffect(() => {
+    if (!verdictHandle || verdictHandle === ZERO_HANDLE) return;
+    setFeed((entries) => entries.map((entry) => entry.kind === "battle" && entry.stage === "settling" &&
+      (!battlePending || entry.handle !== verdictHandle)
+      ? { ...entry, stage: "settled", settledAt: Date.now() }
+      : entry));
+  }, [battlePending, verdictHandle]);
 
   return { lastBattle, status, error, feed, clearBattle: () => setLastBattle(null) };
 }

@@ -10,6 +10,7 @@ Spies is a two-player strategy game (think chess, but every piece is face down).
 - **Contract (Sepolia, verified):** [`0x6E5f4a92783996fFFF2eBFF1750c587D3B7144dF`](https://sepolia.etherscan.io/address/0x6E5f4a92783996fFFF2eBFF1750c587D3B7144dF)
 - **Prize token:** cUSDTMock (ERC-7984) [`0x4E7B06D78965594eB5EF5414c357ca21E1554491`](https://sepolia.etherscan.io/address/0x4E7B06D78965594eB5EF5414c357ca21E1554491)
 - **Verified Sepolia game:** [game #4 audit](https://sepolia.etherscan.io/tx/0xe785b1c522632fdb4dd8de9076dc1fd31c25ed87009fad7a2b0205eafd2547d6) · 18 moves, 4 battles, all verdicts matched
+- **Live battle proof:** [game #5 settlement](https://sepolia.etherscan.io/tx/0x0f2fa6b030718fa5aa1223ae7dcda9c86bdb75b07604d5105a1a734bcdf3aca4) · attacker wins, displayed by the battle cinematic after the chain confirmed the KMS-signed proof
 - **Video:** _Real-person pitch recording pending_
 - **Learn in one minute (no wallet):** `/learn` · **Docs:** `/docs`
 
@@ -38,7 +39,7 @@ Higher rank wins; equal ranks both fall. A **Spy** beats Sergeant and above, but
 
 | Criterion | Where to look |
 |---|---|
-| **Gameplay & UX** | One-minute Boot Camp (`/learn`); ready checklist (wallet → Sepolia → test ETH); one-tap session keys, so no wallet pop-ups while playing; battle stamps, sound, private guess tags; live games and spectating |
+| **Gameplay & UX** | Procedural 3D figurines and playable board with a 2D fallback; battle camera, ciphertext ring and proof-stage cinematic; one-minute Boot Camp (`/learn`); ready checklist; one-tap session keys; sound, private guess tags and spectating |
 | **Confidentiality** ("would it break if public?") | Ranks are `euint8` and hidden from opponents during play. Army legality, battle outcomes and flag-run checks reveal only their results. A post-game audit can reveal all ranks. If ranks were public during play, the hidden-rank game would break. |
 | **Fairness** | Army Proof (legal army without decrypting it); KMS-signed verdicts checked by `FHE.checkSignatures`; the computer's army is chosen from `FHE.randEuint8`; Replay & Verify re-judges every battle |
 | **End-to-end on Sepolia** | Verified contract; game #4 reached 18 moves and 4 battles, finished by resignation, and passed both an independent verdict audit and the browser's Replay & Verify panel |

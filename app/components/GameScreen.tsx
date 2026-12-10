@@ -6,7 +6,7 @@ import { useAccount } from "wagmi";
 import clsx from "clsx";
 import { type Tile } from "./Board";
 import { GameBoard } from "./GameBoard";
-import { Stamp } from "./Stamp";
+import { BattleCinematic, type BattleMoment } from "./BattleCinematic";
 import { SetupPanel, Panel } from "./SetupPanel";
 import { VerifyPanel } from "./VerifyPanel";
 import { SponsorPanel } from "./SponsorPanel";
@@ -14,7 +14,7 @@ import { RefereeFeed } from "./RefereeFeed";
 import { play } from "@/lib/sound";
 import { Phase, REASONS, isZero, useGame, useMySide, useSpiesWrite } from "@/hooks/useSpies";
 import { useReferee } from "@/hooks/useReferee";
-import { ARMY, COLS, ROWS, neighbours, rankName, rowOf, verdictText, Verdict, errMsg } from "@/lib/game";
+import { ARMY, COLS, ROWS, neighbours, rankName, rowOf, verdictText, Verdict, type VerdictCode, errMsg } from "@/lib/game";
 import { loadArmy } from "@/lib/army";
 import { loadNotes, saveNotes } from "@/lib/notes";
 import { BOT_ADDRESS } from "@/lib/contracts";
@@ -37,6 +37,8 @@ export function GameScreen({ id: raw }: { id: string }) {
   const [noteFor, setNoteFor] = useState<number | null>(null);
   const [revealed, setRevealed] = useState<Record<number, number>>({});
   const [now, setNow] = useState(() => Date.now());
+  const [dismissedBattle, setDismissedBattle] = useState<string | null>(null);
+  const [cameraResetKey, setCameraResetKey] = useState(0);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -129,19 +131,42 @@ export function GameScreen({ id: raw }: { id: string }) {
     setSelected(null);
   }
 
-  // Battle stamp text from my point of view
-  const lb = ref.lastBattle;
+  // The handle ties the cinematic to one on-chain battle. The clock dismisses a
+  // completed result; every visible referee stage comes from a real feed entry.
+  const liveEntry = game.battlePending ? ref.feed.find((e) => e.kind === "battle" && e.handle === game.verdict) : undefined;
+  const recentEntry = !game.battlePending ? ref.feed.find((e) => e.kind === "battle" && e.stage === "settled" && e.settledAt && now - e.settledAt < 3500) : undefined;
+  const battleMoment: BattleMoment | null = game.battlePending ? {
+    handle: game.verdict,
+    attacker: game.attacker,
+    defender: game.defender,
+    from: liveEntry?.from ?? pieces[game.attacker].square,
+    to: liveEntry?.to ?? pieces[game.defender].square,
+    stage: liveEntry?.stage ?? "computing",
+    verdict: liveEntry?.verdict,
+    settledAt: liveEntry?.settledAt,
+  } : recentEntry?.from !== undefined && recentEntry.to !== undefined && recentEntry.attacker !== undefined && recentEntry.defender !== undefined ? {
+    handle: recentEntry.handle,
+    attacker: recentEntry.attacker,
+    defender: recentEntry.defender,
+    from: recentEntry.from,
+    to: recentEntry.to,
+    stage: "settled",
+    verdict: recentEntry.verdict,
+    settledAt: recentEntry.settledAt,
+  } : null;
+  const visibleBattle = battleMoment?.handle === dismissedBattle ? null : battleMoment;
+  const shownVerdict = visibleBattle?.stage === "settled" ? visibleBattle.verdict as VerdictCode | undefined : undefined;
   let stampText: string | null = null;
   let tone: "win" | "loss" | "neutral" = "neutral";
-  if (lb && now - lb.at < 2600) {
-    const role = side === null ? "spectator" : isMine(lb.attacker) ? "attacker" : isMine(lb.defender) ? "defender" : "spectator";
-    stampText = verdictText(lb.verdict, role);
+  if (visibleBattle && shownVerdict !== undefined) {
+    const role = side === null ? "spectator" : isMine(visibleBattle.attacker) ? "attacker" : isMine(visibleBattle.defender) ? "defender" : "spectator";
+    stampText = verdictText(shownVerdict, role);
     const iWon =
-      (role === "attacker" && (lb.verdict === Verdict.AttackerWins || lb.verdict === Verdict.FlagCaptured)) ||
-      (role === "defender" && (lb.verdict === Verdict.DefenderWins || lb.verdict === Verdict.AttackerFlagLost));
+      (role === "attacker" && (shownVerdict === Verdict.AttackerWins || shownVerdict === Verdict.FlagCaptured)) ||
+      (role === "defender" && (shownVerdict === Verdict.DefenderWins || shownVerdict === Verdict.AttackerFlagLost));
     const iLost =
-      (role === "attacker" && (lb.verdict === Verdict.DefenderWins || lb.verdict === Verdict.AttackerFlagLost)) ||
-      (role === "defender" && (lb.verdict === Verdict.AttackerWins || lb.verdict === Verdict.FlagCaptured));
+      (role === "attacker" && (shownVerdict === Verdict.DefenderWins || shownVerdict === Verdict.AttackerFlagLost)) ||
+      (role === "defender" && (shownVerdict === Verdict.AttackerWins || shownVerdict === Verdict.FlagCaptured));
     tone = iWon ? "win" : iLost ? "loss" : "neutral";
   }
 
@@ -165,7 +190,7 @@ export function GameScreen({ id: raw }: { id: string }) {
           <h1 className="font-display text-3xl font-extrabold tracking-tight">
             {game.phase === Phase.Lobby && "Waiting for an opponent"}
             {game.phase === Phase.Setup && "Deploy your army"}
-            {game.phase === Phase.Playing && (side === null ? `Side ${game.turn === 0 ? "Gold" : "Steel"} to move` : myTurn ? "Your move" : game.battlePending ? "Battle!" : "Opponent's move")}
+            {game.phase === Phase.Playing && (game.battlePending ? "Battle in progress" : side === null ? `Side ${game.turn === 0 ? "Gold" : "Steel"} to move` : myTurn ? "Your move" : "Opponent's move")}
             {game.phase === Phase.Finished && (side === null ? "Game over" : game.winner === side ? "You won 🏆" : "You lost")}
           </h1>
         </div>
@@ -209,9 +234,14 @@ export function GameScreen({ id: raw }: { id: string }) {
               targets={targets}
               flash={flash}
               onSquare={onSquare}
-              disabled={!!pending || game.phase === Phase.Finished}
+              disabled={!!pending || game.battlePending || game.phase === Phase.Finished}
+              battle={visibleBattle}
+              cameraResetKey={cameraResetKey}
             />
-            <Stamp text={stampText} tone={tone} />
+            <BattleCinematic moment={visibleBattle} result={stampText} tone={tone} onSkip={() => {
+              if (visibleBattle) setDismissedBattle(visibleBattle.handle);
+              setCameraResetKey((key) => key + 1);
+            }} />
             {noteFor !== null && (
               <NotePicker
                 current={notes[noteFor]}

@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { Html, OrbitControls, RoundedBox } from "@react-three/drei";
-import { Group, MeshStandardMaterial } from "three";
+import { useReducedMotion } from "motion/react";
+import { Group, MathUtils, MeshStandardMaterial } from "three";
 import { COLS, ROWS, rankShort } from "@/lib/game";
 import type { BoardProps, Tile } from "@/components/Board";
+import type { BattleMoment } from "@/components/BattleCinematic";
 import { Figurine } from "./pieces";
 
 const squareMaterials = [
@@ -19,16 +21,60 @@ const brass = new MeshStandardMaterial({ color: "#b99743", metalness: 0.7, rough
 
 const positionOf = (square: number) => ({ x: (square % COLS) - 4, z: 3.5 - Math.floor(square / COLS) });
 
-function CameraRig({ perspective, resetViewKey }: { perspective: 0 | 1; resetViewKey: number }) {
+function CameraRig({ perspective, resetViewKey, battle, reduceMotion }: { perspective: 0 | 1; resetViewKey: number; battle?: BattleMoment | null; reduceMotion: boolean }) {
   const { camera } = useThree();
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
+  const returning = useRef(false);
   useEffect(() => {
     camera.position.set(0, 12, perspective === 0 ? 8 : -8);
     camera.lookAt(0, 0, 0);
     controls.current?.target.set(0, 0, 0);
     controls.current?.update();
+    returning.current = false;
   }, [camera, perspective, resetViewKey]);
-  return <OrbitControls ref={controls} target={[0, 0, 0]} minPolarAngle={0.35} maxPolarAngle={1.35} minDistance={8.5} maxDistance={18} enablePan={false} enableDamping dampingFactor={0.1} />;
+  useFrame((_, delta) => {
+    const control = controls.current;
+    if (!control) return;
+    if (battle) returning.current = true;
+    if (!battle && !returning.current) return;
+    const from = battle ? positionOf(battle.from) : { x: 0, z: 0 };
+    const to = battle ? positionOf(battle.to) : { x: 0, z: 0 };
+    const x = (from.x + to.x) / 2;
+    const z = (from.z + to.z) / 2;
+    const targetX = battle ? x : 0;
+    const targetZ = battle ? z : 0;
+    const cameraZ = battle ? z + (perspective === 0 ? 5.5 : -5.5) : perspective === 0 ? 8 : -8;
+    const cameraY = battle ? 7.8 : 12;
+    const speed = reduceMotion ? 1 : 1 - Math.exp(-delta * 3.6);
+    camera.position.x = MathUtils.lerp(camera.position.x, targetX, speed);
+    camera.position.y = MathUtils.lerp(camera.position.y, cameraY, speed);
+    camera.position.z = MathUtils.lerp(camera.position.z, cameraZ, speed);
+    control.target.x = MathUtils.lerp(control.target.x, targetX, speed);
+    control.target.z = MathUtils.lerp(control.target.z, targetZ, speed);
+    control.update();
+    if (!battle && Math.abs(camera.position.y - 12) < 0.02 && Math.abs(control.target.z) < 0.02) returning.current = false;
+  });
+  return <OrbitControls ref={controls} target={[0, 0, 0]} minPolarAngle={0.35} maxPolarAngle={1.35} minDistance={8.5} maxDistance={18} enablePan={false} enableDamping dampingFactor={0.1} enabled={!battle} />;
+}
+
+function CipherRing({ battle, reduceMotion }: { battle: BattleMoment; reduceMotion: boolean }) {
+  const ref = useRef<Group>(null);
+  const from = positionOf(battle.from);
+  const to = positionOf(battle.to);
+  const ticks = useMemo(() => Array.from({ length: 16 }, (_, i) => Number.parseInt(battle.handle.slice(2 + i * 2, 4 + i * 2), 16) || 0), [battle.handle]);
+  useFrame((_, delta) => { if (ref.current && !reduceMotion) ref.current.rotation.y += delta * 0.32; });
+  if (battle.stage === "settled") return null;
+  return <group ref={ref} position={[(from.x + to.x) / 2, 1.2, (from.z + to.z) / 2]}>
+    <mesh rotation={[0.25, 0, 0]}><torusGeometry args={[0.74, 0.012, 6, 64]} /><meshBasicMaterial color="#ffd208" transparent opacity={0.8} /></mesh>
+    <mesh rotation={[-0.3, 0.4, 0]}><torusGeometry args={[0.93, 0.008, 6, 64]} /><meshBasicMaterial color="#7aa2ff" transparent opacity={0.45} /></mesh>
+    {ticks.map((byte, i) => {
+      const angle = i * Math.PI / 8;
+      return <mesh key={i} position={[Math.sin(angle) * 0.86, Math.cos(angle) * 0.86, 0]} rotation={[0, 0, -angle]}>
+        <boxGeometry args={[0.025, 0.045 + byte / 1200, 0.025]} />
+        <meshBasicMaterial color={byte % 2 ? "#ffd208" : "#7aa2ff"} transparent opacity={0.7} />
+      </mesh>;
+    })}
+  </group>;
 }
 
 function CrossedSwords() {
@@ -65,8 +111,8 @@ function BoardSquare({ square, tile, target, home, disabled, onSquare }: {
   </group>;
 }
 
-function AnimatedPiece({ square, tile, selected, flash, perspective, disabled, onSquare }: {
-  square: number; tile: Tile; selected: boolean; flash: boolean; perspective: 0 | 1; disabled?: boolean; onSquare?: (square: number) => void;
+function AnimatedPiece({ square, tile, selected, flash, perspective, disabled, onSquare, defeatedAt, approachTo, reduceMotion }: {
+  square: number; tile: Tile; selected: boolean; flash: boolean; perspective: 0 | 1; disabled?: boolean; onSquare?: (square: number) => void; defeatedAt?: number; approachTo?: number; reduceMotion: boolean;
 }) {
   const ref = useRef<Group>(null);
   const [hovered, setHovered] = useState(false);
@@ -83,12 +129,26 @@ function AnimatedPiece({ square, tile, selected, flash, perspective, disabled, o
   useFrame((_, delta) => {
     const g = ref.current;
     const t = travel.current;
-    if (!g || !t) return;
-    t.elapsed = Math.min(0.3, t.elapsed + delta);
-    const p = t.elapsed / 0.3;
-    const ease = 1 - (1 - p) ** 3;
-    g.position.set(t.fromX + (t.toX - t.fromX) * ease, 0.12 + Math.sin(p * Math.PI) * 0.24, t.fromZ + (t.toZ - t.fromZ) * ease);
-    if (p >= 1) travel.current = null;
+    if (!g) return;
+    if (t) {
+      t.elapsed = reduceMotion ? 0.3 : Math.min(0.3, t.elapsed + delta);
+      const p = t.elapsed / 0.3;
+      const ease = 1 - (1 - p) ** 3;
+      g.position.set(t.fromX + (t.toX - t.fromX) * ease, 0.12 + Math.sin(p * Math.PI) * 0.24, t.fromZ + (t.toZ - t.fromZ) * ease);
+      if (p >= 1) travel.current = null;
+    } else {
+      const rest = positionOf(square);
+      const approach = approachTo === undefined ? rest : positionOf(approachTo);
+      const targetX = rest.x + (approach.x - rest.x) * (approachTo === undefined ? 0 : 0.38);
+      const targetZ = rest.z + (approach.z - rest.z) * (approachTo === undefined ? 0 : 0.38);
+      const speed = reduceMotion ? 1 : 1 - Math.exp(-delta * 5);
+      g.position.x = MathUtils.lerp(g.position.x, targetX, speed);
+      g.position.z = MathUtils.lerp(g.position.z, targetZ, speed);
+      g.position.y = MathUtils.lerp(g.position.y, approachTo === undefined ? 0.12 : 0.32, speed);
+    }
+    const fall = defeatedAt ? reduceMotion ? 1 : Math.min(1, (Date.now() - defeatedAt) / 900) : 0;
+    g.rotation.z = -1.25 * fall;
+    g.scale.setScalar(1 - fall * 0.82);
   });
   const note = tile.kind === "enemy" && tile.revealed === undefined ? tile.note : undefined;
   return <group ref={ref} position={[initial.current.x, 0.12, initial.current.z]}>
@@ -104,9 +164,24 @@ function AnimatedPiece({ square, tile, selected, flash, perspective, disabled, o
   </group>;
 }
 
-function Battlefield(props: BoardProps & { resetViewKey: number }) {
+function Battlefield(props: BoardProps & { resetViewKey: number; battle?: BattleMoment | null; reduceMotion: boolean }) {
   const squares = useMemo(() => Array.from({ length: COLS * ROWS }, (_, i) => i), []);
   const occupied = Object.entries(props.tiles).map(([square, tile]) => ({ square: Number(square), tile }));
+  const remembered = useRef(new Map<number, Tile>());
+  useEffect(() => {
+    const battle = props.battle;
+    if (!battle || battle.stage === "settled") return;
+    const attacker = props.tiles[battle.from];
+    const defender = props.tiles[battle.to];
+    if (attacker?.piece === battle.attacker) remembered.current.set(battle.attacker, attacker);
+    if (defender?.piece === battle.defender) remembered.current.set(battle.defender, defender);
+  }, [props.battle, props.tiles]);
+  const defeated = new Set<number>();
+  if (props.battle?.stage === "settled") {
+    if ([1, 2, 4].includes(props.battle.verdict ?? -1)) defeated.add(props.battle.attacker);
+    if ([0, 2, 3].includes(props.battle.verdict ?? -1)) defeated.add(props.battle.defender);
+  }
+  const ghostPieces = props.battle?.stage === "settled" ? [...defeated].filter((piece) => !occupied.some((entry) => entry.tile.piece === piece)).map((piece) => ({ piece, tile: remembered.current.get(piece) })) : [];
   return <>
     <color attach="background" args={["#121416"]} />
     <ambientLight intensity={1.35} />
@@ -119,19 +194,22 @@ function Battlefield(props: BoardProps & { resetViewKey: number }) {
       <meshStandardMaterial color="#a38342" metalness={0.65} roughness={0.4} />
     </RoundedBox>
     {squares.map((square) => <BoardSquare key={square} square={square} tile={props.tiles[square]} target={!!props.targets?.has(square)} home={!!props.homeRows?.has(square)} disabled={props.disabled} onSquare={props.onSquare} />)}
-    {occupied.map(({ square, tile }) => <AnimatedPiece key={tile.piece} square={square} tile={tile} selected={props.selected === square} flash={!!props.flash?.has(square)} perspective={props.perspective} disabled={props.disabled} onSquare={props.onSquare} />)}
+    {occupied.map(({ square, tile }) => <AnimatedPiece key={tile.piece} square={square} tile={tile} selected={props.selected === square} flash={!!props.flash?.has(square)} perspective={props.perspective} disabled={props.disabled} onSquare={props.onSquare} defeatedAt={defeated.has(tile.piece) ? props.battle?.settledAt : undefined} approachTo={props.battle && props.battle.stage !== "settled" && tile.piece === props.battle.attacker ? props.battle.to : undefined} reduceMotion={props.reduceMotion} />)}
+    {ghostPieces.map(({ piece, tile }) => tile && <AnimatedPiece key={`ghost-${piece}`} square={piece === props.battle?.attacker ? props.battle.from : props.battle!.to} tile={tile} selected={false} flash={false} perspective={props.perspective} disabled defeatedAt={props.battle?.settledAt} reduceMotion={props.reduceMotion} />)}
+    {props.battle && <CipherRing battle={props.battle} reduceMotion={props.reduceMotion} />}
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.36, 0]} receiveShadow>
       <planeGeometry args={[200, 200]} /><meshStandardMaterial color="#11100f" roughness={1} />
     </mesh>
-    <CameraRig perspective={props.perspective} resetViewKey={props.resetViewKey} />
+    <CameraRig perspective={props.perspective} resetViewKey={props.resetViewKey} battle={props.battle} reduceMotion={props.reduceMotion} />
   </>;
 }
 
-export default function BoardScene(props: BoardProps & { resetViewKey?: number }) {
+export default function BoardScene(props: BoardProps & { resetViewKey?: number; battle?: BattleMoment | null }) {
   const { perspective, resetViewKey = 0 } = props;
+  const reduceMotion = !!useReducedMotion();
   return <div className="relative aspect-[9/7] w-full overflow-hidden rounded-xl border border-[#5a4830] bg-[#121416]" role="img" aria-label="Three dimensional battlefield. Select a piece, then a highlighted square.">
     <Canvas dpr={[1, 1.5]} camera={{ position: [0, 12, perspective === 0 ? 8 : -8], fov: 42, near: 0.1, far: 100 }} gl={{ antialias: true, powerPreference: "high-performance" }}>
-      <Battlefield {...props} resetViewKey={resetViewKey} />
+      <Battlefield {...props} resetViewKey={resetViewKey} reduceMotion={reduceMotion} />
     </Canvas>
   </div>;
 }
