@@ -6,7 +6,7 @@
 
 Spies is a two-player strategy game (think chess, but every piece is face down). When two pieces clash, **the blockchain is the referee**: it compares encrypted ranks with Zama FHE and announces only the result. During play, you know your own ranks; your opponent and the public chain cannot read them. After the game, anyone can reveal all ranks for an audit.
 
-- **Play:** _Public demo deployment pending_
+- **Play:** [spies-lime.vercel.app](https://spies-lime.vercel.app)
 - **Contract (Sepolia, verified):** [`0x6E5f4a92783996fFFF2eBFF1750c587D3B7144dF`](https://sepolia.etherscan.io/address/0x6E5f4a92783996fFFF2eBFF1750c587D3B7144dF)
 - **Prize token:** cUSDTMock (ERC-7984) [`0x4E7B06D78965594eB5EF5414c357ca21E1554491`](https://sepolia.etherscan.io/address/0x4E7B06D78965594eB5EF5414c357ca21E1554491)
 - **Verified Sepolia game:** [game #4 audit](https://sepolia.etherscan.io/tx/0xe785b1c522632fdb4dd8de9076dc1fd31c25ed87009fad7a2b0205eafd2547d6) · 18 moves, 4 battles, all verdicts matched

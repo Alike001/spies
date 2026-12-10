@@ -1,0 +1,8 @@
+AGENTS.md
+docs/plan/
+contracts/
+.env*
+.playwright-mcp/
+app/.env*
+app/.next/
+app/node_modules/
