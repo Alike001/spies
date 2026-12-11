@@ -22,6 +22,29 @@ export const wagmiConfig = getDefaultConfig({
   ssr: true,
 });
 
+/**
+ * Disconnecting asks the wallet to revoke this site's permission (`wallet_revokePermissions`).
+ * A locked MetaMask answers that by popping its unlock window, which feels broken when you only
+ * wanted to leave. We skip that call: wagmi still records the disconnect and won't reconnect
+ * until you press Connect again.
+ */
+type Eip1193 = { request: (args: { method: string; params?: unknown }) => Promise<unknown>; __spiesQuietDisconnect?: boolean };
+function quietDisconnect(provider: Eip1193 | undefined) {
+  if (!provider || provider.__spiesQuietDisconnect || typeof provider.request !== "function") return;
+  try {
+    const original = provider.request.bind(provider);
+    provider.request = (args) => (args?.method === "wallet_revokePermissions" ? Promise.resolve(null) : original(args));
+    provider.__spiesQuietDisconnect = true;
+  } catch {
+    // Some wallets freeze their provider object; they keep the default behaviour.
+  }
+}
+if (typeof window !== "undefined") {
+  quietDisconnect((window as unknown as { ethereum?: Eip1193 }).ethereum);
+  window.addEventListener("eip6963:announceProvider", (e) => quietDisconnect((e as CustomEvent<{ provider: Eip1193 }>).detail?.provider));
+  window.dispatchEvent(new Event("eip6963:requestProvider"));
+}
+
 /** Read-only fallback so public decryption works before a wallet is connected (spectators, verify). */
 const readOnlyWallet = createWalletClient({ chain: sepolia, transport: viemHttp(RPC) });
 
