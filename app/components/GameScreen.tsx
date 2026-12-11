@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAccount } from "wagmi";
 import clsx from "clsx";
 import { type Tile } from "./Board";
+import { PlayerBar } from "./PlayerBar";
 import { GameBoard } from "./GameBoard";
 import { BattleCinematic, type BattleMoment } from "./BattleCinematic";
 import { SetupPanel, Panel } from "./SetupPanel";
@@ -53,7 +54,6 @@ export function GameScreen({ id: raw }: { id: string }) {
   const [revealed, setRevealed] = useState<Record<number, number>>({});
   const [now, setNow] = useState(() => Date.now());
   const [dismissedBattle, setDismissedBattle] = useState<string | null>(null);
-  const [cameraResetKey, setCameraResetKey] = useState(0);
   const battleLog = useBattles(id, data?.game.moves);
   const moveLog = useMoves(id, data?.game.moves, data?.game.battlePending);
   const router = useRouter();
@@ -226,25 +226,45 @@ export function GameScreen({ id: raw }: { id: string }) {
 
   const opponent = side === null ? null : game.vsBot ? "Computer" : isZero(game.players[1 - side]) ? "waiting…" : short(game.players[1 - side]);
   const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+  // Chess-app strips: the opponent above the board, you below. Spectators see Steel above, Gold below.
+  const bottom: 0 | 1 = side ?? 0;
+  const top: 0 | 1 = bottom === 0 ? 1 : 0;
+  const lostOf = (army: number) => pieces.filter((pc) => !pc.alive && Math.floor(pc.index / ARMY) === army).length;
+  const barFor = (army: 0 | 1) => {
+    const isMe = side === army;
+    const who = side === null ? (army === 1 && game.vsBot ? "Computer" : short(game.players[army])) : isMe ? "You" : opponent ?? "Opponent";
+    const turnNow = game.phase === Phase.Playing && !game.battlePending && game.turn === army;
+    return {
+      name: who,
+      sub: `${army === 0 ? "Gold" : "Steel"} · ${ARMY - lostOf(army)} left`,
+      active: turnNow,
+      enemy: side === null ? army === 1 : !isMe,
+      activeLabel: isMe ? "Your turn" : "To move",
+    };
+  };
 
   return (
     <Shell>
-      <Link href="/play" className="text-xs text-muted hover:text-text">← Back to the war room</Link>
-      <div className="mb-5 mt-2 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs uppercase tracking-widest text-muted">Game #{raw}{game.vsBot ? " · vs Computer" : ""}</p>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-4">
+          <Link href="/play" className="rounded-full border border-white/10 px-3 py-1.5 text-xs text-muted hover:border-white/30 hover:text-text">← Lobby</Link>
+          <div>
+          <p className="text-[10px] font-semibold uppercase tracking-[.24em] text-brass">Game #{raw} · Sepolia{game.vsBot ? " · vs Computer" : ""}</p>
+          <h1 className="font-serif text-2xl leading-tight text-[#f4ecdb]">
             {game.phase === Phase.Lobby && "Waiting for an opponent"}
             {game.phase === Phase.Setup && "Deploy your army"}
             {game.phase === Phase.Playing && (game.battlePending ? "Battle in progress" : side === null ? `Side ${game.turn === 0 ? "Gold" : "Steel"} to move` : myTurn ? "Your move" : "Opponent's move")}
             {game.phase === Phase.Finished && (side === null ? "Match complete" : game.winner === side ? "Victory" : "Defeat")}
           </h1>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-sm">
-          {game.phase === Phase.Playing && side !== null && <button onClick={tour.start} className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted hover:border-brass hover:text-text">? Tour</button>}
-          <Chip color="bg-brass">{side === null ? short(game.players[0]) : "You"}</Chip>
-          <span className="text-muted">vs</span>
-          <Chip color="bg-steel">{side === null ? (game.vsBot ? "Computer" : short(game.players[1])) : opponent}</Chip>
+          {game.phase === Phase.Playing && side !== null && <button onClick={tour.start} className="rounded-full border border-white/10 px-3 py-1.5 text-xs font-semibold text-muted hover:border-brass hover:text-text">? Help</button>}
+          {!(game.phase === Phase.Playing || game.phase === Phase.Finished) && <>
+            <Chip color="bg-brass">{side === null ? short(game.players[0]) : "You"}</Chip>
+            <span className="text-muted">vs</span>
+            <Chip color="bg-steel">{side === null ? (game.vsBot ? "Computer" : short(game.players[1])) : opponent}</Chip>
+          </>}
         </div>
       </div>
 
@@ -296,9 +316,11 @@ export function GameScreen({ id: raw }: { id: string }) {
       {game.phase === Phase.Setup && side === null && <Panel title="Armies are being deployed">Both players are arranging their secret armies.</Panel>}
 
       {(game.phase === Phase.Playing || game.phase === Phase.Finished) && (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="relative min-w-0 self-start" data-tour="board">
-            <FlagAlert show={flagThreat} />
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-center">
+          <div className="mx-auto w-full min-w-0 lg:mx-0" style={{ maxWidth: "calc((100svh - 19rem) * 9 / 7)" }}>
+          <FlagAlert show={flagThreat} />
+          <PlayerBar {...barFor(top)} />
+          <div className="relative my-2 min-w-0" data-tour="board">
             <GameBoard
               tiles={tiles}
               perspective={perspective}
@@ -309,11 +331,9 @@ export function GameScreen({ id: raw }: { id: string }) {
               onSquare={onSquare}
               disabled={!!pending || game.battlePending || game.phase === Phase.Finished}
               battle={visibleBattle}
-              cameraResetKey={cameraResetKey}
             />
             <BattleCinematic moment={visibleBattle} result={stampText} tone={tone} onSkip={() => {
               if (visibleBattle) setDismissedBattle(visibleBattle.handle);
-              setCameraResetKey((key) => key + 1);
             }} />
             {noteFor !== null && (
               <NotePicker
@@ -329,7 +349,9 @@ export function GameScreen({ id: raw }: { id: string }) {
               />
             )}
           </div>
-          <aside className="space-y-4">
+          <PlayerBar {...barFor(bottom)} />
+          </div>
+          <aside className="w-full shrink-0 space-y-3 lg:w-[340px]">
             {game.phase === Phase.Playing && (
               <div data-tour="turn"><Panel title={myTurn ? "Your move" : "Status"}>
                 <p className="text-sm text-muted">
@@ -417,7 +439,7 @@ function Chip({ color, children }: { color: string; children: React.ReactNode })
 }
 
 function Shell({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>;
+  return <main className="mx-auto max-w-[1200px] px-4 py-4 sm:px-6">{children}</main>;
 }
 
 export const _cols = COLS;

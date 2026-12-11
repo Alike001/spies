@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import type { Tile } from "./Board";
+import { PlayerBar } from "./PlayerBar";
 import { GameBoard } from "./GameBoard";
 import { BattleCinematic, type BattleMoment } from "./BattleCinematic";
 import { FallenPieces, FlagAlert, MoveList, RankGuide } from "./GamePanels";
@@ -58,6 +59,7 @@ export function Practice() {
   const [selected, setSelected] = useState<number | null>(null);
   const [battle, setBattle] = useState<BattleMoment | null>(null);
   const [lastBattle, setLastBattle] = useState<{ text: string; tone: "win" | "loss" | "neutral" } | null>(null);
+  const [peek, setPeek] = useState(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const pending = useRef<{ state: PState; battle: PBattle } | null>(null);
   const setupTour = useTour("practice-setup");
@@ -196,27 +198,12 @@ export function Practice() {
   const won = game?.winner === 0;
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-4">
-          <Link href="/play" className="rounded-full border border-white/10 px-3 py-1.5 text-xs text-muted hover:border-white/30 hover:text-text">← Lobby</Link>
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[.24em] text-brass">Practice · no wallet</p>
-            <h1 className="font-serif text-2xl leading-tight text-[#f4ecdb]">
-              {phase === "setup" ? "Arrange your army" : over ? (won ? "Victory" : "Defeat") : battle ? "Battle" : myTurn ? "Your move" : "The computer is thinking…"}
-            </h1>
-          </div>
-        </div>
-        <button onClick={() => (phase === "setup" ? setupTour.start() : playTour.start())} className="rounded-full border border-white/10 px-4 py-1.5 text-xs font-semibold text-muted hover:border-brass hover:text-text">
-          ? Show me around
-        </button>
-      </div>
-
+    <main className="mx-auto max-w-[1200px] px-4 py-3 sm:px-6">
       {phase !== "setup" && game && <FlagAlert show={!over && flagInDanger(game, 0)} />}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="min-w-0 self-start">
-          <div className="mx-auto w-full" style={{ maxWidth: "calc((100svh - 17.5rem) * 9 / 7)" }}>
+      <h1 className="sr-only">Practice: {phase === "setup" ? "Arrange your army" : over ? (won ? "Victory" : "Defeat") : battle ? "Battle" : myTurn ? "Your move" : "The computer is thinking…"}</h1>
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-center">
+        <div className="mx-auto w-full min-w-0 lg:mx-0" style={{ maxWidth: "calc((100svh - 14.5rem) * 9 / 7)" }}>
             <PlayerBar name="Computer" sub={phase === "setup" ? "Sealed army · ready" : `Sealed army · ${21 - fallen[1].ranks.length} left`} active={!!game && !over && game.turn === 1} enemy />
             <div className="relative my-2" data-tour="board">
               <GameBoard
@@ -232,24 +219,30 @@ export function Practice() {
               />
               <BattleCinematic practice moment={battle} result={lastBattle?.text ?? null} tone={lastBattle?.tone ?? "neutral"} onSkip={skip} />
               <AnimatePresence>
-                {over && game && (
-                  <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="absolute inset-x-4 top-4 z-30 rounded-2xl border border-brass/40 bg-[#0b0a09]/95 p-6 text-center shadow-2xl backdrop-blur sm:inset-x-16">
+                {over && game && !peek && (
+                  <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} className="absolute inset-x-4 top-1/2 z-30 -translate-y-1/2 rounded-2xl border border-brass/40 bg-[#0b0a09]/95 p-6 text-center shadow-2xl backdrop-blur sm:inset-x-16">
                     <p className={`text-[11px] font-semibold uppercase tracking-[.25em] ${won ? "text-win" : "text-loss"}`}>{won ? "You win" : "The computer wins"}</p>
                     <h2 className="mt-2 font-serif text-5xl text-[#f4ecdb]">{won ? "Victory." : "Defeat."}</h2>
-                    <p className="mt-2 text-sm text-muted">{REASON[game.reason ?? ""] ?? ""} {game.history.length} moves. The enemy army is now unmasked on the board.</p>
+                    <p className="mt-2 text-sm text-muted">{REASON[game.reason ?? ""] ?? ""} {game.history.length} moves.</p>
                     <div className="mt-5 flex flex-wrap justify-center gap-2">
-                      <button onClick={() => { setPhase("setup"); setGame(null); setLastBattle(null); }} className="rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold hover:bg-white/5">Play again</button>
-                      <Link href="/play" className="rounded-full bg-brass px-5 py-2.5 text-sm font-semibold text-ink hover:bg-[#ffe055]">Play for real on Sepolia →</Link>
+                      <button onClick={() => { setPhase("setup"); setGame(null); setLastBattle(null); setPeek(false); }} className="rounded-full bg-brass px-5 py-2.5 text-sm font-semibold text-ink hover:bg-[#ffe055]">Play again</button>
+                      <button onClick={() => setPeek(true)} className="rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold hover:bg-white/5">See the enemy army</button>
                     </div>
+                    <Link href="/play" className="mt-4 inline-block text-xs text-muted underline-offset-4 hover:text-text hover:underline">Play for real on Sepolia →</Link>
                   </motion.div>
                 )}
               </AnimatePresence>
             </div>
             <PlayerBar name="You" sub={phase === "setup" ? "Gold · moves first" : `Gold · ${21 - fallen[0].ranks.length} left`} active={!!game && !over && game.turn === 0} />
-          </div>
         </div>
 
-        <aside className="space-y-4">
+        <div className="w-full shrink-0 space-y-3 lg:w-[340px]">
+          <div className="flex items-center justify-between gap-2">
+            <Link href="/play" className="rounded-full border border-white/10 px-3 py-1.5 text-xs text-muted hover:border-white/30 hover:text-text">← Lobby</Link>
+            <span className="text-[10px] font-semibold uppercase tracking-[.24em] text-brass">Practice · no wallet</span>
+            <button onClick={() => (phase === "setup" ? setupTour.start() : playTour.start())} className="rounded-full border border-white/10 px-3 py-1.5 text-xs font-semibold text-muted hover:border-brass hover:text-text">? Help</button>
+          </div>
+        <aside className="space-y-3">
           {phase === "setup" ? (
             <section className="rounded-xl border border-line bg-surface p-5">
               <h2 className="font-serif text-xl text-[#f4ecdb]">Deploy your army</h2>
@@ -272,10 +265,11 @@ export function Practice() {
                 <span className={`h-2.5 w-2.5 rounded-full ${myTurn ? "animate-pulse bg-brass" : "bg-steel"}`} />
               </div>
               <p className="mt-2 text-sm text-muted">
-                {over ? "Set up a new army, or take it to Sepolia." : myTurn ? (sel ? `${rankName(sel.rank)} selected. Tap a glowing square.` : "Tap one of your pieces, then a glowing square. Step onto a sealed piece to attack.") : battle ? "Two ranks clash. Watch the referee." : "The computer is choosing a move…"}
+                {over ? (peek ? "The enemy army is unmasked on the board." : "Set up a new army, or take it to Sepolia.") : myTurn ? (sel ? `${rankName(sel.rank)} selected. Tap a glowing square.` : "Tap one of your pieces, then a glowing square. Step onto a sealed piece to attack.") : battle ? "Two ranks clash. Watch the referee." : "The computer is choosing a move…"}
               </p>
               {lastBattle && !battle && !over && <p className={`mt-3 rounded-md px-3 py-2 text-xs font-bold ${lastBattle.tone === "win" ? "bg-win/15 text-win" : lastBattle.tone === "loss" ? "bg-loss/15 text-loss" : "bg-raised text-muted"}`}>Last battle: {lastBattle.text}</p>}
               <p className="mt-3 text-xs leading-relaxed text-muted">Blue tags on enemy pieces are <b className="text-[#cfe0ff]">field intel</b>: what the battle results prove, e.g. “MAJ+ / SPY”.</p>
+              {over && peek && <button onClick={() => { setPhase("setup"); setGame(null); setLastBattle(null); setPeek(false); }} className="mt-3 w-full rounded-full bg-brass px-4 py-2 text-sm font-bold text-ink hover:bg-[#ffe055]">Play again</button>}
               {!over && <button onClick={resign} className="mt-3 text-xs text-muted underline-offset-4 hover:text-loss hover:underline">Resign</button>}
             </section>
           )}
@@ -288,25 +282,10 @@ export function Practice() {
             <Link href="/play" className="mt-3 inline-block rounded-md bg-brass px-4 py-2 text-sm font-bold text-ink hover:bg-[#ffe055]">Play on Sepolia →</Link>
           </section>
         </aside>
+        </div>
       </div>
       <Tour id="practice-setup" steps={SETUP_TOUR} open={phase === "setup" && setupTour.open} onClose={setupTour.close} />
       <Tour id="practice-play" steps={PLAY_TOUR} open={phase === "play" && playTour.open} onClose={playTour.close} />
     </main>
-  );
-}
-
-/** A chess-app style player strip above and below the board. */
-function PlayerBar({ name, sub, active, enemy }: { name: string; sub: string; active: boolean; enemy?: boolean }) {
-  return (
-    <div className={`flex items-center justify-between rounded-xl border px-4 py-2.5 transition ${active ? (enemy ? "border-steel/50 bg-steel/[.08]" : "border-brass/50 bg-brass/[.08]") : "border-white/5 bg-white/[.02]"}`}>
-      <div className="flex items-center gap-3">
-        <span className={`grid h-8 w-8 place-items-center rounded-lg font-serif text-sm ${enemy ? "bg-[#1a1d24] text-steel" : "bg-[#efe6d2] text-[#3b2f14]"}`}>{name[0]}</span>
-        <div>
-          <p className="text-sm font-semibold text-[#f4ecdb]">{name}</p>
-          <p className="text-[11px] text-muted">{sub}</p>
-        </div>
-      </div>
-      {active && <span className={`flex items-center gap-2 text-xs font-semibold ${enemy ? "text-steel" : "text-brass"}`}><span className={`h-2 w-2 animate-pulse rounded-full ${enemy ? "bg-steel" : "bg-brass"}`} />{enemy ? "Thinking" : "Your turn"}</span>}
-    </div>
   );
 }

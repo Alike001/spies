@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, ThreeEvent, useFrame, useThree } from "@react-three/fiber";
-import { Html, OrbitControls, RoundedBox } from "@react-three/drei";
+import { Html, RoundedBox } from "@react-three/drei";
 import { useReducedMotion } from "motion/react";
-import { Group, MathUtils, MeshStandardMaterial } from "three";
+import { Group, MathUtils, MeshStandardMaterial, PerspectiveCamera } from "three";
 import { COLS, ROWS, rankShort } from "@/lib/game";
 import type { BoardProps, Tile } from "@/components/Board";
 import type { BattleMoment } from "@/components/BattleCinematic";
@@ -21,47 +21,28 @@ const glow = new MeshStandardMaterial({ color: "#b39305", emissive: "#a48100", e
 const danger = new MeshStandardMaterial({ color: "#843e42", emissive: "#7a1c28", emissiveIntensity: 0.6 });
 const brass = new MeshStandardMaterial({ color: "#b99743", metalness: 0.7, roughness: 0.35 });
 
-/** Default 3/4 view from the player's side, framed so the whole board fills the canvas. */
-const CAM_Y = 10.9;
-const CAM_Z = 7.9;
+/** Fixed chess-app view from the player's side. The camera never moves on its own and cannot be
+ * zoomed or dragged, so scrolling the page over the board scrolls the page. */
+const CAM_TILT = 0.62; // radians from straight down
 
 const positionOf = (square: number) => ({ x: (square % COLS) - 4, z: 3.5 - Math.floor(square / COLS) });
 
-function CameraRig({ perspective, resetViewKey, battle, reduceMotion, calmCamera }: { perspective: 0 | 1; resetViewKey: number; battle?: BattleMoment | null; reduceMotion: boolean; calmCamera?: boolean }) {
-  const { camera } = useThree();
-  const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
-  const returning = useRef(false);
+function CameraRig({ perspective }: { perspective: 0 | 1 }) {
+  const { camera, size } = useThree();
   useEffect(() => {
-    camera.position.set(0, CAM_Y, perspective === 0 ? CAM_Z : -CAM_Z);
-    camera.lookAt(0, 0, 0);
-    controls.current?.target.set(0, 0, 0);
-    controls.current?.update();
-    returning.current = false;
-  }, [camera, perspective, resetViewKey]);
-  useFrame((_, delta) => {
-    const control = controls.current;
-    if (!control) return;
-    battle = calmCamera === false ? battle : null;
-    if (battle) returning.current = true;
-    if (!battle && !returning.current) return;
-    const from = battle ? positionOf(battle.from) : { x: 0, z: 0 };
-    const to = battle ? positionOf(battle.to) : { x: 0, z: 0 };
-    const x = (from.x + to.x) / 2;
-    const z = (from.z + to.z) / 2;
-    const targetX = battle ? x : 0;
-    const targetZ = battle ? z : 0;
-    const cameraZ = battle ? z + (perspective === 0 ? 5.5 : -5.5) : perspective === 0 ? CAM_Z : -CAM_Z;
-    const cameraY = battle ? 7.8 : CAM_Y;
-    const speed = reduceMotion ? 1 : 1 - Math.exp(-delta * 3.6);
-    camera.position.x = MathUtils.lerp(camera.position.x, targetX, speed);
-    camera.position.y = MathUtils.lerp(camera.position.y, cameraY, speed);
-    camera.position.z = MathUtils.lerp(camera.position.z, cameraZ, speed);
-    control.target.x = MathUtils.lerp(control.target.x, targetX, speed);
-    control.target.z = MathUtils.lerp(control.target.z, targetZ, speed);
-    control.update();
-    if (!battle && Math.abs(camera.position.y - CAM_Y) < 0.02 && Math.abs(control.target.z) < 0.02) returning.current = false;
-  });
-  return <OrbitControls ref={controls} target={[0, 0, 0]} minPolarAngle={0.35} maxPolarAngle={1.35} minDistance={7} maxDistance={18} enablePan={false} enableDamping dampingFactor={0.1} enabled={!battle} />;
+    const cam = camera as PerspectiveCamera;
+    const aspect = size.width / Math.max(1, size.height);
+    const vfov = MathUtils.degToRad(cam.fov);
+    // Distance at which the board (9.6 wide, ~8.6 deep incl. coordinates) fits both ways.
+    const fitH = (8.9 * Math.cos(CAM_TILT) + 2) / 2 / Math.tan(vfov / 2);
+    const fitW = 10.1 / 2 / (Math.tan(vfov / 2) * aspect) + 1.2;
+    const dist = Math.max(fitH, fitW);
+    const side = perspective === 0 ? 1 : -1;
+    cam.position.set(0, dist * Math.cos(CAM_TILT), side * dist * Math.sin(CAM_TILT));
+    cam.lookAt(0, 0, side * 0.15);
+    cam.updateProjectionMatrix();
+  }, [camera, size.width, size.height, perspective]);
+  return null;
 }
 
 function CipherRing({ battle, reduceMotion }: { battle: BattleMoment; reduceMotion: boolean }) {
@@ -188,7 +169,7 @@ function AnimatedPiece({ square, tile, selected, flash, perspective, disabled, o
   </group>;
 }
 
-function Battlefield(props: BoardProps & { coordinates?: boolean; calmCamera?: boolean; resetViewKey: number; battle?: BattleMoment | null; reduceMotion: boolean }) {
+function Battlefield(props: BoardProps & { coordinates?: boolean; battle?: BattleMoment | null; reduceMotion: boolean }) {
   const squares = useMemo(() => Array.from({ length: COLS * ROWS }, (_, i) => i), []);
   const occupied = Object.entries(props.tiles).map(([square, tile]) => ({ square: Number(square), tile }));
   const remembered = useRef(new Map<number, Tile>());
@@ -227,16 +208,16 @@ function Battlefield(props: BoardProps & { coordinates?: boolean; calmCamera?: b
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.36, 0]} receiveShadow>
       <planeGeometry args={[200, 200]} /><meshStandardMaterial color="#11100f" roughness={1} />
     </mesh>
-    <CameraRig perspective={props.perspective} resetViewKey={props.resetViewKey} battle={props.battle} reduceMotion={props.reduceMotion} calmCamera={props.calmCamera} />
+    <CameraRig perspective={props.perspective} />
   </>;
 }
 
-export default function BoardScene(props: BoardProps & { coordinates?: boolean; calmCamera?: boolean; resetViewKey?: number; battle?: BattleMoment | null }) {
-  const { perspective, resetViewKey = 0 } = props;
+export default function BoardScene(props: BoardProps & { coordinates?: boolean; battle?: BattleMoment | null }) {
+  const { perspective } = props;
   const reduceMotion = !!useReducedMotion();
   return <div className="relative aspect-[9/7] w-full overflow-hidden rounded-xl border border-[#5a4830] bg-[#121416]" role="img" aria-label="Three dimensional battlefield. Select a piece, then a highlighted square.">
-    <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, CAM_Y, perspective === 0 ? CAM_Z : -CAM_Z], fov: 38, near: 0.1, far: 100 }} gl={{ antialias: true, powerPreference: "high-performance" }}>
-      <Battlefield {...props} resetViewKey={resetViewKey} reduceMotion={reduceMotion} />
+    <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, 11, perspective === 0 ? 8 : -8], fov: 34, near: 0.1, far: 100 }} gl={{ antialias: true, powerPreference: "high-performance" }}>
+      <Battlefield {...props} reduceMotion={reduceMotion} />
     </Canvas>
   </div>;
 }
