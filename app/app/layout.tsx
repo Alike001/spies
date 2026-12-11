@@ -7,6 +7,15 @@ import { Header } from "@/components/Header";
 // Self-hosted (latin subset, variable weight) so builds never depend on reaching Google Fonts.
 const figtree = localFont({ src: "./fonts/figtree.woff2", variable: "--font-figtree", weight: "400 700", display: "swap" });
 const bricolage = localFont({ src: "./fonts/bricolage.woff2", variable: "--font-bricolage", weight: "600 800", display: "swap" });
+const fraunces = localFont({
+  src: [
+    { path: "./fonts/fraunces.woff2", style: "normal" },
+    { path: "./fonts/fraunces-italic.woff2", style: "italic" },
+  ],
+  variable: "--font-fraunces",
+  weight: "300 900",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://spies-lime.vercel.app"),
@@ -26,8 +35,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body className={`${figtree.variable} ${bricolage.variable} antialiased min-h-screen`}>
+    <html lang="en" className={`${figtree.variable} ${bricolage.variable} ${fraunces.variable}`}>
+      <body className="antialiased min-h-screen">
         <Providers>
           <Header />
           {children}

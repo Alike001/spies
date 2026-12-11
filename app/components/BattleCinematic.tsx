@@ -37,6 +37,29 @@ export function BattleCinematic({ moment, result, tone, onSkip, practice = false
     moment?.stage === "decrypting" ? practice ? "The referee decides" : "The KMS is reading the verdict" : practice ? "Two hidden ranks meet" : "Two encrypted ranks meet";
   const resultColor = tone === "win" ? "border-win text-win" : tone === "loss" ? "border-loss text-loss" : "border-brass text-brass";
 
+  // Practice battles resolve instantly: a small banner over the board, never a curtain over it.
+  if (practice) {
+    return (
+      <AnimatePresence>
+        {moment && (
+          <motion.div
+            key={moment.handle}
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="pointer-events-none absolute inset-x-0 top-3 z-20 flex justify-center px-3"
+            aria-live="polite"
+          >
+            <div className={`flex items-center gap-3 rounded-full border bg-ink/90 px-4 py-2 shadow-2xl backdrop-blur ${isResult ? resultColor : "border-brass/40 text-text"}`}>
+              <span className="text-[10px] font-bold uppercase tracking-[.2em] text-steel">Battle</span>
+              <span className="font-display text-base font-extrabold sm:text-lg">{title}</span>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    );
+  }
+
   return (
     <AnimatePresence>
       {moment && (

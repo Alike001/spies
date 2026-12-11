@@ -39,7 +39,7 @@ export function MoveList({ moves, me, names = ["Gold", "Steel"], explorer }: { m
   return (
     <section className="rounded-xl border border-line bg-surface p-5" data-tour="moves">
       <div className="flex items-center justify-between">
-        <h2 className="font-display text-lg font-bold">Moves</h2>
+        <h2 className="font-serif text-xl text-[#f4ecdb]">Moves</h2>
         <span className="text-[10px] uppercase tracking-widest text-muted">{moves.length} played</span>
       </div>
       <div className="mt-3 grid grid-cols-[2rem_1fr_1fr] gap-x-2 border-b border-line pb-1.5 text-[10px] font-bold uppercase tracking-wider text-muted">
@@ -61,7 +61,7 @@ export function MoveList({ moves, me, names = ["Gold", "Steel"], explorer }: { m
 /** Fallen pieces per army. A rank of `undefined` is still sealed. */
 export function FallenPieces({ groups }: { groups: { label: string; ranks: (number | undefined)[] }[] }) {
   return <section className="rounded-xl border border-line bg-surface p-5" data-tour="fallen">
-    <h2 className="font-display text-lg font-bold">Fallen pieces</h2>
+    <h2 className="font-serif text-xl text-[#f4ecdb]">Fallen pieces</h2>
     <div className="mt-2 space-y-4">
       {groups.map((group) => <div key={group.label}>
         <div className="mb-2 flex items-center justify-between text-xs"><span className="font-semibold text-muted">{group.label}</span><span className="font-mono text-muted">{group.ranks.length} / 21</span></div>
@@ -76,7 +76,7 @@ export function FallenPieces({ groups }: { groups: { label: string; ranks: (numb
 /** Who beats whom, with how many of each rank you still have on the board. */
 export function RankGuide({ alive, defaultOpen = false }: { alive: Record<number, number>; defaultOpen?: boolean }) {
   return <details open={defaultOpen} className="group rounded-xl border border-line bg-surface" data-tour="guide">
-    <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 font-display text-lg font-bold">Rank guide<span className="text-xs font-normal text-muted group-open:hidden">Show</span></summary>
+    <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 font-serif text-xl text-[#f4ecdb]">Rank guide<span className="text-xs font-normal text-muted group-open:hidden">Show</span></summary>
     <div className="px-5 pb-5">
       <p className="mb-3 text-xs leading-relaxed text-muted">Higher rank wins. Equal ranks both fall. A Spy beats Sergeant and up, but loses to a Private. Anything captures the Flag.</p>
       <ul className="grid gap-1">

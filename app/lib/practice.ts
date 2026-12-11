@@ -153,6 +153,7 @@ export function botMove(s: PState, rand: () => number = Math.random): { id: numb
     enemiesNear(sq, skip).reduce((a, e) => Math.max(a, exposure(rank, believe(e))), 0);
   const flag = flagOf(s, side);
   const last = [...s.history].reverse().find((m) => m.side === side);
+  const recent = s.history.filter((m) => m.side === side).slice(-8);
   const movedEnemy = new Set(s.history.filter((m) => m.side !== side).map((m) => m.piece));
 
   let best: { id: number; to: number; score: number } | null = null;
@@ -178,7 +179,7 @@ export function botMove(s: PState, rand: () => number = Math.random): { id: numb
       } else {
         const dr = (rowOf(to) - rowOf(p.sq)) * forward;
         // Low ranks scout forward; officers advance only into quiet squares.
-        score += dr > 0 ? (p.rank <= 4 ? 1.3 : 0.6) : dr < 0 ? -0.6 : 0.1;
+        score += dr > 0 ? (p.rank <= 4 ? 1.3 : 0.6) : dr < 0 ? -0.6 : -0.7; // sideways drifting reads as aimless
         score += (here - danger(p.rank, to)) * (p.rank >= 9 ? 0.9 : 0.35); // step out of danger, not into it
         // Hunt: close in on enemy pieces that never moved (the Flag is one of them).
         const dist = (a: number, b: number) => Math.abs(rowOf(a) - rowOf(b)) + Math.abs((a % COLS) - (b % COLS));
@@ -191,8 +192,9 @@ export function botMove(s: PState, rand: () => number = Math.random): { id: numb
         // Keep a guard near our own Flag.
         if (flag?.alive && neighbours(flag.sq).includes(p.sq) && p.rank >= 5) score -= 2;
       }
-      // No shuffling the same piece back and forth.
-      if (last && last.piece === p.id && last.from === to) score -= 4;
+      // No shuffling: never undo the last move, and avoid squares this piece just left.
+      if (last && last.piece === p.id && last.from === to) score -= 6;
+      if (recent.some((h) => h.piece === p.id && h.from === to)) score -= 2.5;
       if (!best || score > best.score) best = { id: p.id, to, score };
     }
   }

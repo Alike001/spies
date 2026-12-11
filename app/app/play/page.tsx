@@ -64,7 +64,7 @@ export default function PlayPage() {
     <main className="mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6 lg:pt-14">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="font-display text-4xl font-extrabold tracking-tight sm:text-5xl">Play</h1>
+          <h1 className="font-serif text-5xl text-[#f4ecdb] sm:text-6xl">Play</h1>
           <p className="mt-2 text-sm text-muted sm:text-base">Pick an opponent. Every game is free: no entry fee or stakes.</p>
         </div>
       </div>
@@ -132,9 +132,9 @@ function ModeCard(p: { tag: string; title: string; body: string; action: string;
     p.primary ? "bg-brass text-ink hover:bg-[#ffe055]" : "border border-[#766951] hover:border-brass hover:bg-brass/5"
   }`;
   return (
-    <article className={`flex flex-col rounded-xl border p-6 ${p.primary ? "border-brass/70 bg-[radial-gradient(circle_at_90%_0%,rgba(255,210,8,.12),transparent_55%),#1c1e23]" : "border-line bg-surface"}`}>
+    <article className={`flex flex-col rounded-xl border p-6 ${p.primary ? "border-brass/70 bg-[radial-gradient(circle_at_90%_0%,rgba(255,210,8,.12),transparent_55%),#15130f]" : "border-line bg-surface"}`}>
       <p className={`text-[11px] font-bold uppercase tracking-[.16em] ${p.primary ? "text-brass" : "text-steel"}`}>{p.tag}</p>
-      <h2 className="mt-2 font-display text-2xl font-bold">{p.title}</h2>
+      <h2 className="mt-2 font-serif text-3xl text-[#f4ecdb]">{p.title}</h2>
       <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">{p.body}</p>
       {p.href ? (
         <Link href={p.href} className={btn}>{p.action} <span aria-hidden="true">→</span></Link>

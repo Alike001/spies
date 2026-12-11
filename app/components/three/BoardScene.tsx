@@ -27,7 +27,7 @@ const CAM_Z = 7.9;
 
 const positionOf = (square: number) => ({ x: (square % COLS) - 4, z: 3.5 - Math.floor(square / COLS) });
 
-function CameraRig({ perspective, resetViewKey, battle, reduceMotion }: { perspective: 0 | 1; resetViewKey: number; battle?: BattleMoment | null; reduceMotion: boolean }) {
+function CameraRig({ perspective, resetViewKey, battle, reduceMotion, calmCamera }: { perspective: 0 | 1; resetViewKey: number; battle?: BattleMoment | null; reduceMotion: boolean; calmCamera?: boolean }) {
   const { camera } = useThree();
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   const returning = useRef(false);
@@ -41,6 +41,7 @@ function CameraRig({ perspective, resetViewKey, battle, reduceMotion }: { perspe
   useFrame((_, delta) => {
     const control = controls.current;
     if (!control) return;
+    battle = calmCamera === false ? battle : null;
     if (battle) returning.current = true;
     if (!battle && !returning.current) return;
     const from = battle ? positionOf(battle.from) : { x: 0, z: 0 };
@@ -187,7 +188,7 @@ function AnimatedPiece({ square, tile, selected, flash, perspective, disabled, o
   </group>;
 }
 
-function Battlefield(props: BoardProps & { coordinates?: boolean; resetViewKey: number; battle?: BattleMoment | null; reduceMotion: boolean }) {
+function Battlefield(props: BoardProps & { coordinates?: boolean; calmCamera?: boolean; resetViewKey: number; battle?: BattleMoment | null; reduceMotion: boolean }) {
   const squares = useMemo(() => Array.from({ length: COLS * ROWS }, (_, i) => i), []);
   const occupied = Object.entries(props.tiles).map(([square, tile]) => ({ square: Number(square), tile }));
   const remembered = useRef(new Map<number, Tile>());
@@ -226,11 +227,11 @@ function Battlefield(props: BoardProps & { coordinates?: boolean; resetViewKey: 
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.36, 0]} receiveShadow>
       <planeGeometry args={[200, 200]} /><meshStandardMaterial color="#11100f" roughness={1} />
     </mesh>
-    <CameraRig perspective={props.perspective} resetViewKey={props.resetViewKey} battle={props.battle} reduceMotion={props.reduceMotion} />
+    <CameraRig perspective={props.perspective} resetViewKey={props.resetViewKey} battle={props.battle} reduceMotion={props.reduceMotion} calmCamera={props.calmCamera} />
   </>;
 }
 
-export default function BoardScene(props: BoardProps & { coordinates?: boolean; resetViewKey?: number; battle?: BattleMoment | null }) {
+export default function BoardScene(props: BoardProps & { coordinates?: boolean; calmCamera?: boolean; resetViewKey?: number; battle?: BattleMoment | null }) {
   const { perspective, resetViewKey = 0 } = props;
   const reduceMotion = !!useReducedMotion();
   return <div className="relative aspect-[9/7] w-full overflow-hidden rounded-xl border border-[#5a4830] bg-[#121416]" role="img" aria-label="Three dimensional battlefield. Select a piece, then a highlighted square.">

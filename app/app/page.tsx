@@ -1,124 +1,147 @@
 import Link from "next/link";
-import { HeroBoard } from "@/components/HeroBoard";
 import { LiveGames } from "@/components/LiveGames";
-import { FlatPiece } from "@/components/FlatPiece";
+import { HeroStage, ArmyLineup } from "@/components/LandingScenes";
 import { SPIES_ADDRESS, explorerAddr } from "@/lib/contracts";
 
 const WRAP = "mx-auto max-w-6xl px-4 sm:px-6";
 
-/** The ways in, like a chess site's home: one verb each, the no-wallet game first. */
 const MODES = [
-  { href: "/practice", title: "Play the computer", note: "In your browser · no wallet · starts now", primary: true },
-  { href: "/play#modes", title: "Play on Sepolia", note: "Encrypted ranks · judged on-chain" },
-  { href: "/play#modes", title: "Challenge a friend", note: "Send a game number · both armies sealed" },
-  { href: "/play#games", title: "Watch a game", note: "Spectate or audit · no wallet" },
+  { href: "/practice", eyebrow: "No wallet", title: "Play the computer", note: "A full game in your browser, with a guided tour." },
+  { href: "/play#modes", eyebrow: "Sepolia", title: "Play on-chain", note: "Encrypted ranks. Every clash judged by the contract." },
+  { href: "/play#modes", eyebrow: "Two players", title: "Challenge a friend", note: "Send a game number. Both armies stay sealed." },
+  { href: "/play#games", eyebrow: "Spectate", title: "Watch a game", note: "Follow live games or audit finished ones." },
 ];
 
 const STEPS = [
-  { n: "1", title: "Set up", body: "Arrange 21 pieces on your three back rows. You see your ranks. Your opponent sees sealed figures." },
-  { n: "2", title: "Move", body: "One square at a time: forward, back or sideways, never diagonal. Step onto an enemy to attack." },
-  { n: "3", title: "Clash", body: "Higher rank wins. Equal ranks both fall. The Spy beats every rank from Sergeant up, but loses to a Private." },
-  { n: "4", title: "Win", body: "Capture the enemy Flag, or march your own Flag to the far row with no enemy beside it." },
+  { n: "I", title: "Deploy", body: "Arrange 21 pieces on your three home rows. Only you can see their ranks." },
+  { n: "II", title: "Advance", body: "One square per turn: forward, back or sideways, never diagonal." },
+  { n: "III", title: "Clash", body: "Step onto an enemy. The higher rank survives; equal ranks both fall." },
+  { n: "IV", title: "Capture", body: "Take their Flag, or walk yours to the far row with no enemy beside it." },
 ];
 
-const LADDER = [0, 2, 3, 6, 9, 12, 14];
+const ARMY = [
+  { name: "Flag", line: "Lose it, lose the game" },
+  { name: "Spy", line: "Beats Sergeant and up" },
+  { name: "Private", line: "Six of them; beats the Spy" },
+  { name: "Sergeant", line: "The first officer" },
+  { name: "Captain", line: "Mid-rank muscle" },
+  { name: "Colonel", line: "Top of the field ranks" },
+  { name: "5★ General", line: "Beats all but the Spy" },
+];
+
+const eyebrow = "text-[11px] font-semibold uppercase tracking-[.28em] text-brass";
 
 export default function Home() {
   return (
     <main>
-      {/* Hero: the board and the ways to play, side by side, nothing else. */}
-      <section className="border-b border-line/60">
-        <div className={`${WRAP} grid items-center gap-8 py-10 lg:grid-cols-[1.25fr_1fr] lg:gap-12 lg:py-16`}>
-          <HeroBoard />
-          <div>
-            <h1 className="font-display text-[clamp(2.4rem,4.4vw,3.6rem)] font-extrabold leading-[1.02] tracking-[-.04em]">
-              A board game where every rank is <span className="text-brass">sealed.</span>
+      {/* Cinematic hero: the real pieces under a lamp, the promise in one line. */}
+      <section className="relative isolate overflow-hidden">
+        <div className="absolute inset-0 -z-10"><HeroStage /></div>
+        <div className="absolute inset-0 -z-10 bg-[linear-gradient(180deg,#0b0a09_0%,rgba(11,10,9,.55)_28%,rgba(11,10,9,.15)_55%,#0b0a09_100%)]" />
+        <div className={`${WRAP} flex min-h-[calc(100svh-4rem)] flex-col pb-8 pt-14 sm:pt-20`}>
+          <div className="mx-auto max-w-3xl text-center">
+            <p className={eyebrow}>A strategy game on Zama FHE</p>
+            <h1 className="mt-5 font-serif text-[clamp(3.2rem,8vw,6.8rem)] font-medium leading-[.92] tracking-[-.03em] text-[#f4ecdb]">
+              Every rank, <em className="font-light text-brass">sealed.</em>
             </h1>
-            <p className="mt-4 max-w-md text-base leading-relaxed text-[#c2c2bc]">
-              You know your army. You never see theirs. The blockchain referee settles every clash without reading either piece.
+            <p className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-[#cfc8b8] sm:text-lg">
+              You know your army. You never see theirs. A blockchain referee settles every clash without reading either piece.
             </p>
-            <nav aria-label="Ways to play" className="mt-7 grid gap-2.5">
-              {MODES.map((m) => (
-                <Link
-                  key={m.title}
-                  href={m.href}
-                  className={`group flex items-center justify-between gap-4 rounded-lg border px-5 py-3.5 transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass ${
-                    m.primary ? "border-brass bg-brass text-ink hover:bg-[#ffe055]" : "border-line bg-surface hover:border-[#766951] hover:bg-raised"
-                  }`}
-                >
-                  <span>
-                    <span className="block font-display text-lg font-bold leading-tight">{m.title}</span>
-                    <span className={`mt-0.5 block text-xs ${m.primary ? "text-ink/70" : "text-muted"}`}>{m.note}</span>
-                  </span>
-                  <span aria-hidden="true" className="text-xl transition group-hover:translate-x-1">→</span>
-                </Link>
-              ))}
-            </nav>
-            <p className="mt-4 text-xs text-muted">
-              Free to play. No entry fee or stakes. New to it? <Link href="/learn" className="text-[#d9c497] underline-offset-4 hover:underline">Learn in 5 short lessons</Link>.
-            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <Link href="/practice" className="inline-flex min-h-12 items-center rounded-full bg-brass px-7 font-semibold text-ink shadow-[0_10px_40px_rgba(255,210,8,.25)] transition hover:-translate-y-0.5 hover:bg-[#ffe055]">
+                Play now, free <span aria-hidden="true" className="ml-2">→</span>
+              </Link>
+              <Link href="/learn" className="inline-flex min-h-12 items-center rounded-full border border-white/25 bg-white/5 px-7 font-semibold text-[#f4ecdb] backdrop-blur transition hover:border-white/50">
+                Learn the rules
+              </Link>
+            </div>
           </div>
-        </div>
-      </section>
 
-      {/* The rules on one screen, in chess terms. */}
-      <section className={`${WRAP} py-16 lg:py-20`}>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[.2em] text-brass">How it plays</p>
-            <h2 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">If you know chess, you know most of it.</h2>
-          </div>
-          <Link href="/practice" className="text-sm font-bold text-brass underline decoration-brass/40 underline-offset-4 hover:decoration-brass">Try it now →</Link>
-        </div>
-        <ol className="mt-8 grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((s) => (
-            <li key={s.n} className="bg-surface p-6">
-              <span className="grid h-8 w-8 place-items-center rounded-full border border-brass/60 font-display text-sm font-bold text-brass">{s.n}</span>
-              <h3 className="mt-4 font-display text-xl font-bold">{s.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted">{s.body}</p>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl border border-line bg-night px-6 py-5">
-          <span className="text-[11px] font-bold uppercase tracking-[.16em] text-muted">Rank ladder</span>
-          <div className="flex flex-1 flex-wrap items-center gap-1.5" aria-label="Ranks from Flag, the weakest, to 5-Star General, the strongest">
-            {LADDER.map((r, i) => (
-              <span key={r} className="flex items-center gap-1.5">
-                <span className="grid h-10 w-10 place-items-center rounded-md bg-[#2a2620]"><FlatPiece rank={r} /></span>
-                {i < LADDER.length - 1 && <span className="text-muted/60" aria-hidden="true">‹</span>}
-              </span>
+          <nav aria-label="Ways to play" className="mt-auto grid gap-3 pt-16 sm:grid-cols-2 lg:grid-cols-4">
+            {MODES.map((m, i) => (
+              <Link
+                key={m.title}
+                href={m.href}
+                className={`group rounded-2xl border p-5 backdrop-blur-md transition hover:-translate-y-1 ${
+                  i === 0 ? "border-brass/60 bg-[#2a2210]/70" : "border-white/10 bg-[#16140f]/60 hover:border-white/25"
+                }`}
+              >
+                <span className="text-[10px] font-semibold uppercase tracking-[.22em] text-brass/90">{m.eyebrow}</span>
+                <span className="mt-2 flex items-center justify-between font-serif text-2xl text-[#f4ecdb]">
+                  {m.title}
+                  <span aria-hidden="true" className="text-lg text-brass transition group-hover:translate-x-1">→</span>
+                </span>
+                <span className="mt-1.5 block text-sm leading-snug text-[#b9b2a3]">{m.note}</span>
+              </Link>
             ))}
-          </div>
-          <span className="flex items-center gap-2 text-xs text-muted">
-            <span className="grid h-10 w-10 place-items-center rounded-md bg-[#2a2620]"><FlatPiece rank={1} /></span>
-            Spy: beats Sergeant and up, loses to a Private
-          </span>
+          </nav>
         </div>
       </section>
 
-      {/* Why the encryption matters, in two columns. */}
-      <section className="border-y border-line bg-night">
-        <div className={`${WRAP} grid gap-10 py-16 lg:grid-cols-2 lg:gap-16 lg:py-20`}>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[.2em] text-brass">Why it needs Zama</p>
-            <h2 className="mt-2 font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">A referee that never sees your army.</h2>
-            <p className="mt-4 max-w-lg text-base leading-relaxed text-muted">
-              A hidden-rank game always needs someone to look at both pieces in a clash: a friend, an arbiter, a server. Spies hands that job to a contract that compares encrypted ranks with Zama FHE. Nobody can peek, not your opponent, not the chain, not us.
-            </p>
-            <Link href="/docs" className="mt-5 inline-block text-sm font-bold text-brass underline decoration-brass/40 underline-offset-4 hover:decoration-brass">How the proof works →</Link>
+      {/* Meet the army: the silhouettes carry the ranks. */}
+      <section className="border-t border-white/5 bg-[radial-gradient(ellipse_at_50%_0%,rgba(201,163,69,.10),transparent_60%)]">
+        <div className={`${WRAP} py-20 text-center lg:py-28`}>
+          <p className={eyebrow}>Meet your army</p>
+          <h2 className="mx-auto mt-4 max-w-2xl font-serif text-4xl leading-tight text-[#f4ecdb] sm:text-5xl">Fifteen ranks. Read them by shape.</h2>
+          <p className="mx-auto mt-4 max-w-xl text-[#b9b2a3]">Higher rank wins a clash. The Spy is the exception: it fells every officer, but any Private can catch it.</p>
+          <div className="mt-10 h-[220px] sm:h-[280px]"><ArmyLineup /></div>
+          <ol className="mt-2 grid grid-cols-7 gap-1 text-center">
+            {ARMY.map((a) => (
+              <li key={a.name}>
+                <p className="font-serif text-[10px] leading-tight text-[#f4ecdb] sm:text-lg">{a.name}</p>
+                <p className="mt-1 hidden text-xs leading-snug text-[#9f9888] md:block">{a.line}</p>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-6 text-xs text-[#8b8577]">Weakest on the left, strongest on the right. The full ladder has eight more ranks in between.</p>
+        </div>
+      </section>
+
+      {/* The rules, four beats. */}
+      <section className="border-y border-white/5 bg-[#100f0d]">
+        <div className={`${WRAP} py-20 lg:py-24`}>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className={eyebrow}>How a game goes</p>
+              <h2 className="mt-4 font-serif text-4xl text-[#f4ecdb] sm:text-5xl">Four moves to learn it.</h2>
+            </div>
+            <Link href="/practice" className="text-sm font-semibold text-brass underline decoration-brass/40 underline-offset-4 hover:decoration-brass">Try a game now →</Link>
           </div>
-          <dl className="grid gap-px overflow-hidden rounded-xl border border-line bg-line sm:grid-cols-2">
+          <ol className="mt-12 grid gap-10 sm:grid-cols-2 lg:grid-cols-4 lg:gap-8">
+            {STEPS.map((s) => (
+              <li key={s.n} className="border-t border-brass/30 pt-6">
+                <span className="font-serif text-3xl italic text-brass">{s.n}</span>
+                <h3 className="mt-3 font-serif text-2xl text-[#f4ecdb]">{s.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#b9b2a3]">{s.body}</p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* Why this needs encryption. */}
+      <section>
+        <div className={`${WRAP} grid gap-12 py-20 lg:grid-cols-[1fr_1.1fr] lg:items-center lg:py-28`}>
+          <div>
+            <p className={eyebrow}>Why it needs Zama</p>
+            <h2 className="mt-4 font-serif text-4xl leading-tight text-[#f4ecdb] sm:text-5xl">A referee that never sees your army.</h2>
+            <p className="mt-5 max-w-lg leading-relaxed text-[#b9b2a3]">
+              Every hidden-rank game needs someone to look at both pieces when they meet: a friend, an arbiter, a server. Spies gives that job to a contract that compares encrypted ranks with Zama FHE. Nobody can peek: not your opponent, not the chain, not us.
+            </p>
+            <Link href="/docs" className="mt-6 inline-block text-sm font-semibold text-brass underline decoration-brass/40 underline-offset-4 hover:decoration-brass">How the proof works →</Link>
+          </div>
+          <dl className="grid gap-px overflow-hidden rounded-2xl border border-white/10 bg-white/10 sm:grid-cols-2">
             {[
-              ["Sealed during play", "Every rank", "Encrypted in your browser. The chain checks your army is legal without seeing it.", "text-brass"],
-              ["Public by design", "Moves & verdicts", "Positions, battle results and the winner are on-chain for anyone to watch.", "text-steel"],
-              ["Signed results", "Every battle", "Each verdict carries a decryption signature the contract checks before the board updates.", "text-brass"],
-              ["Open after the game", "Full audit", "Reveal the ranks of a finished game and re-check every battle, no wallet needed.", "text-steel"],
-            ].map(([k, t, b, c]) => (
-              <div key={t} className="bg-surface p-6">
-                <dt className={`text-[11px] font-bold uppercase tracking-[.16em] ${c}`}>{k}</dt>
+              ["Sealed during play", "Every rank", "Encrypted in your browser. The chain checks your army is legal without seeing it."],
+              ["Public by design", "Moves & verdicts", "Positions, battle results and the winner are on-chain for anyone to watch."],
+              ["Signed", "Every verdict", "Each result carries a decryption signature the contract checks before the board moves."],
+              ["After the game", "Full audit", "Reveal a finished game's ranks and re-check every battle, no wallet needed."],
+            ].map(([k, t, b]) => (
+              <div key={t} className="bg-[#12110e] p-6">
+                <dt className="text-[10px] font-semibold uppercase tracking-[.22em] text-brass/80">{k}</dt>
                 <dd>
-                  <p className="mt-2 font-display text-xl font-bold">{t}</p>
-                  <p className="mt-1.5 text-sm leading-relaxed text-muted">{b}</p>
+                  <p className="mt-2 font-serif text-2xl text-[#f4ecdb]">{t}</p>
+                  <p className="mt-1.5 text-sm leading-relaxed text-[#a9a293]">{b}</p>
                 </dd>
               </div>
             ))}
@@ -126,19 +149,29 @@ export default function Home() {
         </div>
       </section>
 
-      <section className={`${WRAP} py-16 lg:py-20`}>
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-[.2em] text-brass">On Sepolia right now</p>
-            <h2 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">Watch a game. Check the chain.</h2>
+      <section className="border-t border-white/5 bg-[#100f0d]">
+        <div className={`${WRAP} py-20`}>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className={eyebrow}>On Sepolia now</p>
+              <h2 className="mt-4 font-serif text-4xl text-[#f4ecdb] sm:text-5xl">Watch a game. Check the chain.</h2>
+            </div>
+            <a href={explorerAddr(SPIES_ADDRESS)} target="_blank" rel="noreferrer" className="text-sm font-semibold text-steel underline-offset-4 hover:underline">Verified contract →</a>
           </div>
-          <a href={explorerAddr(SPIES_ADDRESS)} target="_blank" rel="noreferrer" className="text-sm font-semibold text-steel underline-offset-4 hover:underline">Verified contract →</a>
+          <LiveGames limit={4} />
         </div>
-        <LiveGames limit={4} />
       </section>
 
-      <footer className="border-t border-line/60">
-        <div className={`${WRAP} flex flex-col gap-3 py-8 text-xs text-muted lg:flex-row lg:items-center lg:justify-between`}>
+      <section className="border-t border-white/5">
+        <div className={`${WRAP} py-24 text-center`}>
+          <h2 className="font-serif text-5xl text-[#f4ecdb] sm:text-6xl">Your move.</h2>
+          <p className="mt-4 text-[#b9b2a3]">Free to play. No entry fee or stakes.</p>
+          <Link href="/practice" className="mt-8 inline-flex min-h-12 items-center rounded-full bg-brass px-8 font-semibold text-ink transition hover:bg-[#ffe055]">Start a game →</Link>
+        </div>
+      </section>
+
+      <footer className="border-t border-white/5">
+        <div className={`${WRAP} flex flex-col gap-3 py-8 text-xs text-[#8b8577] lg:flex-row lg:items-center lg:justify-between`}>
           <span>Spies · Zama Developer Program, Season 5: Confidential Gaming</span>
           <nav className="flex flex-wrap gap-x-5 gap-y-2" aria-label="Footer">
             <Link className="hover:text-text" href="/docs">How it works</Link>

@@ -151,6 +151,7 @@ export function Practice() {
     if (!game || game.turn !== 0 || game.winner !== null || battle) return;
     const occ = game.pieces.find((p) => p.alive && p.sq === s);
     if (selected !== null && targetsOf(game, selected).includes(s)) {
+      if (occ && game.pieces[selected].rank === 0 && !confirm("Attack with your Flag? The Flag loses any battle it starts (unless it meets the enemy Flag), and losing it loses the game.")) return;
       setSelected(null);
       return perform(game, selected, s);
     }
@@ -195,55 +196,63 @@ export function Practice() {
   const won = game?.winner === 0;
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <Link href="/play" className="text-xs text-muted hover:text-text">← Back to the war room</Link>
-      <div className="mt-2 mb-5 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-brass">Practice · no wallet · vs the computer</p>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight sm:text-4xl">
-            {phase === "setup" ? "Arrange your army" : over ? (won ? "Victory" : "Defeat") : battle ? "Battle!" : myTurn ? "Your move" : "The computer is thinking…"}
-          </h1>
+    <main className="mx-auto max-w-6xl px-4 py-4 sm:px-6">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-4">
+          <Link href="/play" className="rounded-full border border-white/10 px-3 py-1.5 text-xs text-muted hover:border-white/30 hover:text-text">← Lobby</Link>
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[.24em] text-brass">Practice · no wallet</p>
+            <h1 className="font-serif text-2xl leading-tight text-[#f4ecdb]">
+              {phase === "setup" ? "Arrange your army" : over ? (won ? "Victory" : "Defeat") : battle ? "Battle" : myTurn ? "Your move" : "The computer is thinking…"}
+            </h1>
+          </div>
         </div>
-        <button onClick={() => (phase === "setup" ? setupTour.start() : playTour.start())} className="rounded-full border border-line px-4 py-1.5 text-xs font-semibold text-muted hover:border-brass hover:text-text">
+        <button onClick={() => (phase === "setup" ? setupTour.start() : playTour.start())} className="rounded-full border border-white/10 px-4 py-1.5 text-xs font-semibold text-muted hover:border-brass hover:text-text">
           ? Show me around
         </button>
       </div>
 
       {phase !== "setup" && game && <FlagAlert show={!over && flagInDanger(game, 0)} />}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="relative min-w-0 self-start" data-tour="board">
-          <GameBoard
-            tiles={tiles}
-            perspective={0}
-            selected={phase === "setup" ? picked : sel?.alive ? sel.sq : null}
-            targets={targets}
-            homeRows={phase === "setup" ? home : undefined}
-            lastMove={last ? [last.from, last.to] : null}
-            onSquare={phase === "setup" ? onSetupSquare : onPlaySquare}
-            disabled={over}
-            battle={battle}
-          />
-          <BattleCinematic practice moment={battle} result={lastBattle?.text ?? null} tone={lastBattle?.tone ?? "neutral"} onSkip={skip} />
-          <AnimatePresence>
-            {over && game && (
-              <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="absolute inset-x-4 top-4 z-30 rounded-xl border border-brass/50 bg-ink/95 p-6 text-center shadow-2xl sm:inset-x-16">
-                <p className={`text-[11px] font-bold uppercase tracking-[.25em] ${won ? "text-win" : "text-loss"}`}>{won ? "You win" : "The computer wins"}</p>
-                <h2 className="mt-2 font-display text-4xl font-extrabold">{won ? "Victory." : "Defeat."}</h2>
-                <p className="mt-2 text-sm text-muted">{REASON[game.reason ?? ""] ?? ""} {game.history.length} moves. The enemy army is now unmasked on the board.</p>
-                <div className="mt-5 flex flex-wrap justify-center gap-2">
-                  <button onClick={() => { setPhase("setup"); setGame(null); setLastBattle(null); }} className="rounded-md border border-line px-4 py-2.5 text-sm font-semibold hover:bg-raised">Play again</button>
-                  <Link href="/play" className="rounded-md bg-brass px-4 py-2.5 text-sm font-bold text-ink hover:bg-[#ffe055]">Play for real on Sepolia →</Link>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 self-start">
+          <div className="mx-auto w-full" style={{ maxWidth: "calc((100svh - 17.5rem) * 9 / 7)" }}>
+            <PlayerBar name="Computer" sub={phase === "setup" ? "Sealed army · ready" : `Sealed army · ${21 - fallen[1].ranks.length} left`} active={!!game && !over && game.turn === 1} enemy />
+            <div className="relative my-2" data-tour="board">
+              <GameBoard
+                tiles={tiles}
+                perspective={0}
+                selected={phase === "setup" ? picked : sel?.alive ? sel.sq : null}
+                targets={targets}
+                homeRows={phase === "setup" ? home : undefined}
+                lastMove={last ? [last.from, last.to] : null}
+                onSquare={phase === "setup" ? onSetupSquare : onPlaySquare}
+                disabled={over}
+                battle={battle}
+              />
+              <BattleCinematic practice moment={battle} result={lastBattle?.text ?? null} tone={lastBattle?.tone ?? "neutral"} onSkip={skip} />
+              <AnimatePresence>
+                {over && game && (
+                  <motion.div initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} className="absolute inset-x-4 top-4 z-30 rounded-2xl border border-brass/40 bg-[#0b0a09]/95 p-6 text-center shadow-2xl backdrop-blur sm:inset-x-16">
+                    <p className={`text-[11px] font-semibold uppercase tracking-[.25em] ${won ? "text-win" : "text-loss"}`}>{won ? "You win" : "The computer wins"}</p>
+                    <h2 className="mt-2 font-serif text-5xl text-[#f4ecdb]">{won ? "Victory." : "Defeat."}</h2>
+                    <p className="mt-2 text-sm text-muted">{REASON[game.reason ?? ""] ?? ""} {game.history.length} moves. The enemy army is now unmasked on the board.</p>
+                    <div className="mt-5 flex flex-wrap justify-center gap-2">
+                      <button onClick={() => { setPhase("setup"); setGame(null); setLastBattle(null); }} className="rounded-full border border-white/15 px-5 py-2.5 text-sm font-semibold hover:bg-white/5">Play again</button>
+                      <Link href="/play" className="rounded-full bg-brass px-5 py-2.5 text-sm font-semibold text-ink hover:bg-[#ffe055]">Play for real on Sepolia →</Link>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+            <PlayerBar name="You" sub={phase === "setup" ? "Gold · moves first" : `Gold · ${21 - fallen[0].ranks.length} left`} active={!!game && !over && game.turn === 0} />
+          </div>
         </div>
 
         <aside className="space-y-4">
           {phase === "setup" ? (
             <section className="rounded-xl border border-line bg-surface p-5">
-              <h2 className="font-display text-lg font-bold">Deploy your army</h2>
+              <h2 className="font-serif text-xl text-[#f4ecdb]">Deploy your army</h2>
               <p className="mt-2 text-sm leading-relaxed text-muted">Hide your Flag where it is hard to reach. Keep a Spy near your strong pieces, and put Privates in front: they are cheap and they beat Spies.</p>
               <div className="mt-4 grid gap-2" data-tour="setup-tools">
                 <button onClick={() => { const r = randomSetup(0); setLayout(new Map(r.squares.map((s, i) => [s, r.ranks[i]]))); play("tap"); }} className="rounded-md border border-line px-4 py-2.5 text-sm font-semibold hover:border-brass/60 hover:bg-raised">Shuffle layout</button>
@@ -259,7 +268,7 @@ export function Practice() {
           ) : (
             <section className="rounded-xl border border-line bg-surface p-5" data-tour="turn">
               <div className="flex items-center justify-between">
-                <h2 className="font-display text-lg font-bold">{over ? "Game over" : myTurn ? "Your move" : battle ? "Battle" : "Computer's move"}</h2>
+                <h2 className="font-serif text-xl text-[#f4ecdb]">{over ? "Game over" : myTurn ? "Your move" : battle ? "Battle" : "Computer's move"}</h2>
                 <span className={`h-2.5 w-2.5 rounded-full ${myTurn ? "animate-pulse bg-brass" : "bg-steel"}`} />
               </div>
               <p className="mt-2 text-sm text-muted">
@@ -274,7 +283,7 @@ export function Practice() {
           {phase !== "setup" && <FallenPieces groups={fallen} />}
           <RankGuide alive={phase === "setup" ? Object.fromEntries([...layout.values()].reduce((m, r) => m.set(r, (m.get(r) ?? 0) + 1), new Map<number, number>())) : alive} />
           <section className="rounded-xl border border-brass/40 bg-brass/[.05] p-5" data-tour="real">
-            <h2 className="font-display text-lg font-bold">Ready for the real thing?</h2>
+            <h2 className="font-serif text-xl text-[#f4ecdb]">Ready for the real thing?</h2>
             <p className="mt-2 text-sm leading-relaxed text-muted">On Sepolia every rank is encrypted with Zama FHE. The blockchain judges each battle and nobody can peek, not even us.</p>
             <Link href="/play" className="mt-3 inline-block rounded-md bg-brass px-4 py-2 text-sm font-bold text-ink hover:bg-[#ffe055]">Play on Sepolia →</Link>
           </section>
@@ -283,5 +292,21 @@ export function Practice() {
       <Tour id="practice-setup" steps={SETUP_TOUR} open={phase === "setup" && setupTour.open} onClose={setupTour.close} />
       <Tour id="practice-play" steps={PLAY_TOUR} open={phase === "play" && playTour.open} onClose={playTour.close} />
     </main>
+  );
+}
+
+/** A chess-app style player strip above and below the board. */
+function PlayerBar({ name, sub, active, enemy }: { name: string; sub: string; active: boolean; enemy?: boolean }) {
+  return (
+    <div className={`flex items-center justify-between rounded-xl border px-4 py-2.5 transition ${active ? (enemy ? "border-steel/50 bg-steel/[.08]" : "border-brass/50 bg-brass/[.08]") : "border-white/5 bg-white/[.02]"}`}>
+      <div className="flex items-center gap-3">
+        <span className={`grid h-8 w-8 place-items-center rounded-lg font-serif text-sm ${enemy ? "bg-[#1a1d24] text-steel" : "bg-[#efe6d2] text-[#3b2f14]"}`}>{name[0]}</span>
+        <div>
+          <p className="text-sm font-semibold text-[#f4ecdb]">{name}</p>
+          <p className="text-[11px] text-muted">{sub}</p>
+        </div>
+      </div>
+      {active && <span className={`flex items-center gap-2 text-xs font-semibold ${enemy ? "text-steel" : "text-brass"}`}><span className={`h-2 w-2 animate-pulse rounded-full ${enemy ? "bg-steel" : "bg-brass"}`} />{enemy ? "Thinking" : "Your turn"}</span>}
+    </div>
   );
 }

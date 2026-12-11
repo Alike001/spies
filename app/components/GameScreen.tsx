@@ -155,6 +155,7 @@ export function GameScreen({ id: raw }: { id: string }) {
     const occ = board[s];
     if (selected !== null && targets.has(s)) {
       const piece = selected;
+      if (occ && mine[piece] === 0 && !confirm("Attack with your Flag? The Flag loses any battle it starts (unless it meets the enemy Flag), and losing it loses the game.")) return;
       setSelected(null);
       play(occ ? "clash" : "move");
       return act(occ ? "Attacking…" : "Moving…", "move", [id, piece, s]);
@@ -248,7 +249,7 @@ export function GameScreen({ id: raw }: { id: string }) {
       </div>
 
       {game.phase === Phase.Finished && (
-        <section className={`mb-6 overflow-hidden rounded-xl border ${side !== null && game.winner !== side ? "border-loss/40 bg-[radial-gradient(circle_at_90%_10%,rgba(255,90,95,.13),transparent_50%),#1c1e23]" : "border-win/40 bg-[radial-gradient(circle_at_90%_10%,rgba(61,220,151,.13),transparent_50%),#1c1e23]"}`}>
+        <section className={`mb-6 overflow-hidden rounded-xl border ${side !== null && game.winner !== side ? "border-loss/40 bg-[radial-gradient(circle_at_90%_10%,rgba(255,90,95,.13),transparent_50%),#15130f]" : "border-win/40 bg-[radial-gradient(circle_at_90%_10%,rgba(61,220,151,.13),transparent_50%),#15130f]"}`}>
           <div className="flex flex-col gap-5 p-6 lg:flex-row lg:items-end lg:justify-between sm:p-8">
             <div>
               <p className={`text-[11px] font-bold uppercase tracking-[.2em] ${side !== null && game.winner !== side ? "text-loss" : "text-win"}`}>Final result · Game #{raw}</p>
