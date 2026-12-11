@@ -10,14 +10,20 @@ import type { BoardProps, Tile } from "@/components/Board";
 import type { BattleMoment } from "@/components/BattleCinematic";
 import { Figurine } from "./pieces";
 
+// Warm walnut squares so ivory and obsidian pieces both read; the misty strip is no-man's land.
 const squareMaterials = [
-  new MeshStandardMaterial({ color: "#30353c", roughness: 0.85 }),
-  new MeshStandardMaterial({ color: "#252a31", roughness: 0.85 }),
-  new MeshStandardMaterial({ color: "#1d232a", roughness: 0.94 }),
+  new MeshStandardMaterial({ color: "#6a5641", roughness: 0.78 }),
+  new MeshStandardMaterial({ color: "#4f3f2f", roughness: 0.8 }),
+  new MeshStandardMaterial({ color: "#39404a", roughness: 0.92 }),
 ];
+const lastMoveMaterial = new MeshStandardMaterial({ color: "#8a7434", emissive: "#4a3b08", emissiveIntensity: 0.5, roughness: 0.7 });
 const glow = new MeshStandardMaterial({ color: "#b39305", emissive: "#a48100", emissiveIntensity: 0.65, roughness: 0.55 });
 const danger = new MeshStandardMaterial({ color: "#843e42", emissive: "#7a1c28", emissiveIntensity: 0.6 });
 const brass = new MeshStandardMaterial({ color: "#b99743", metalness: 0.7, roughness: 0.35 });
+
+/** Default 3/4 view from the player's side, framed so the whole board fills the canvas. */
+const CAM_Y = 10.9;
+const CAM_Z = 7.9;
 
 const positionOf = (square: number) => ({ x: (square % COLS) - 4, z: 3.5 - Math.floor(square / COLS) });
 
@@ -26,7 +32,7 @@ function CameraRig({ perspective, resetViewKey, battle, reduceMotion }: { perspe
   const controls = useRef<React.ComponentRef<typeof OrbitControls>>(null);
   const returning = useRef(false);
   useEffect(() => {
-    camera.position.set(0, 12, perspective === 0 ? 8 : -8);
+    camera.position.set(0, CAM_Y, perspective === 0 ? CAM_Z : -CAM_Z);
     camera.lookAt(0, 0, 0);
     controls.current?.target.set(0, 0, 0);
     controls.current?.update();
@@ -43,8 +49,8 @@ function CameraRig({ perspective, resetViewKey, battle, reduceMotion }: { perspe
     const z = (from.z + to.z) / 2;
     const targetX = battle ? x : 0;
     const targetZ = battle ? z : 0;
-    const cameraZ = battle ? z + (perspective === 0 ? 5.5 : -5.5) : perspective === 0 ? 8 : -8;
-    const cameraY = battle ? 7.8 : 12;
+    const cameraZ = battle ? z + (perspective === 0 ? 5.5 : -5.5) : perspective === 0 ? CAM_Z : -CAM_Z;
+    const cameraY = battle ? 7.8 : CAM_Y;
     const speed = reduceMotion ? 1 : 1 - Math.exp(-delta * 3.6);
     camera.position.x = MathUtils.lerp(camera.position.x, targetX, speed);
     camera.position.y = MathUtils.lerp(camera.position.y, cameraY, speed);
@@ -52,9 +58,9 @@ function CameraRig({ perspective, resetViewKey, battle, reduceMotion }: { perspe
     control.target.x = MathUtils.lerp(control.target.x, targetX, speed);
     control.target.z = MathUtils.lerp(control.target.z, targetZ, speed);
     control.update();
-    if (!battle && Math.abs(camera.position.y - 12) < 0.02 && Math.abs(control.target.z) < 0.02) returning.current = false;
+    if (!battle && Math.abs(camera.position.y - CAM_Y) < 0.02 && Math.abs(control.target.z) < 0.02) returning.current = false;
   });
-  return <OrbitControls ref={controls} target={[0, 0, 0]} minPolarAngle={0.35} maxPolarAngle={1.35} minDistance={8.5} maxDistance={18} enablePan={false} enableDamping dampingFactor={0.1} enabled={!battle} />;
+  return <OrbitControls ref={controls} target={[0, 0, 0]} minPolarAngle={0.35} maxPolarAngle={1.35} minDistance={7} maxDistance={18} enablePan={false} enableDamping dampingFactor={0.1} enabled={!battle} />;
 }
 
 function CipherRing({ battle, reduceMotion }: { battle: BattleMoment; reduceMotion: boolean }) {
@@ -86,13 +92,13 @@ function CrossedSwords() {
   </group>;
 }
 
-function BoardSquare({ square, tile, target, home, disabled, onSquare }: {
-  square: number; tile?: Tile; target: boolean; home: boolean; disabled?: boolean; onSquare?: (square: number) => void;
+function BoardSquare({ square, tile, target, home, last, disabled, onSquare }: {
+  square: number; tile?: Tile; target: boolean; home: boolean; last: boolean; disabled?: boolean; onSquare?: (square: number) => void;
 }) {
   const { x, z } = positionOf(square);
   const row = Math.floor(square / COLS);
   const noMan = row === 3 || row === 4;
-  const material = target ? tile?.kind === "enemy" ? danger : glow : squareMaterials[noMan ? 2 : (row + square % COLS) % 2];
+  const material = target ? tile?.kind === "enemy" ? danger : glow : last ? lastMoveMaterial : squareMaterials[noMan ? 2 : (row + square % COLS) % 2];
   const handle = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
     if (!disabled) onSquare?.(square);
@@ -111,8 +117,8 @@ function BoardSquare({ square, tile, target, home, disabled, onSquare }: {
   </group>;
 }
 
-function AnimatedPiece({ square, tile, selected, flash, perspective, disabled, onSquare, defeatedAt, approachTo, reduceMotion }: {
-  square: number; tile: Tile; selected: boolean; flash: boolean; perspective: 0 | 1; disabled?: boolean; onSquare?: (square: number) => void; defeatedAt?: number; approachTo?: number; reduceMotion: boolean;
+function AnimatedPiece({ square, tile, selected, flash, perspective, disabled, onSquare, defeatedAt, approachTo, reduceMotion, showRanks }: {
+  square: number; tile: Tile; selected: boolean; flash: boolean; perspective: 0 | 1; disabled?: boolean; onSquare?: (square: number) => void; defeatedAt?: number; approachTo?: number; reduceMotion: boolean; showRanks?: boolean;
 }) {
   const ref = useRef<Group>(null);
   const [hovered, setHovered] = useState(false);
@@ -151,6 +157,8 @@ function AnimatedPiece({ square, tile, selected, flash, perspective, disabled, o
     g.scale.setScalar(1 - fall * 0.82);
   });
   const note = tile.kind === "enemy" && tile.revealed === undefined ? tile.note : undefined;
+  const intel = tile.kind === "enemy" && tile.revealed === undefined && note === undefined ? tile.intel : undefined;
+  const badge = showRanks && !defeatedAt ? tile.kind === "mine" ? tile.rank : tile.revealed : undefined;
   return <group ref={ref} position={[initial.current.x, 0.12, initial.current.z]}>
     <group rotation={[0, perspective === 1 ? Math.PI : 0, 0]} onClick={(event) => {
       event.stopPropagation();
@@ -160,6 +168,12 @@ function AnimatedPiece({ square, tile, selected, flash, perspective, disabled, o
     </group>
     {note !== undefined && <Html center position={[0, 1.09, 0]} distanceFactor={8} style={{ pointerEvents: "none" }}>
       <span className="rounded-sm border border-[#b7a37a] bg-[#e8d7af] px-1.5 py-0.5 text-[10px] font-bold text-[#3b3326] shadow-md">{rankShort(note)}?</span>
+    </Html>}
+    {intel !== undefined && <Html center position={[0, 1.09, 0]} distanceFactor={8} style={{ pointerEvents: "none" }}>
+      <span title="Proven by signed battle verdicts" className="whitespace-nowrap rounded-sm border border-steel/70 bg-[#16203a]/95 px-1.5 py-0.5 text-[10px] font-bold text-[#cfe0ff] shadow-md">{intel}</span>
+    </Html>}
+    {badge !== undefined && <Html center position={[0, 0.02, 0.42]} distanceFactor={8} style={{ pointerEvents: "none" }}>
+      <span className={`whitespace-nowrap rounded-[3px] px-1 py-px font-mono text-[10px] font-bold leading-none shadow ${tile.kind === "mine" ? "bg-[#f3e9cf] text-[#3b2f14]" : "bg-[#cfe0ff] text-[#16203a]"}`}>{rankShort(badge)}</span>
     </Html>}
   </group>;
 }
@@ -183,18 +197,20 @@ function Battlefield(props: BoardProps & { resetViewKey: number; battle?: Battle
   }
   const ghostPieces = props.battle?.stage === "settled" ? [...defeated].filter((piece) => !occupied.some((entry) => entry.tile.piece === piece)).map((piece) => ({ piece, tile: remembered.current.get(piece) })) : [];
   return <>
-    <color attach="background" args={["#121416"]} />
-    <ambientLight intensity={1.35} />
-    <spotLight position={[-3, 10, 7]} intensity={75} angle={0.8} penumbra={0.65} />
-    <directionalLight position={[5, 4, -5]} intensity={2} color="#7aa2ff" />
+    <color attach="background" args={["#14120f"]} />
+    <fog attach="fog" args={["#14120f", 18, 34]} />
+    <ambientLight intensity={0.95} />
+    <hemisphereLight args={["#fff1d6", "#1a1410", 0.55]} />
+    <spotLight position={[-3, 11, 7]} intensity={120} angle={0.75} penumbra={0.7} color="#ffe7c2" castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0004} />
+    <directionalLight position={[5, 4, -5]} intensity={1.6} color="#7aa2ff" />
     <RoundedBox args={[9.5, 0.36, 8.5]} radius={0.15} position={[0, -0.17, 0]} receiveShadow castShadow>
       <meshStandardMaterial color="#30251e" roughness={0.64} metalness={0.08} />
     </RoundedBox>
     <RoundedBox args={[9.24, 0.04, 8.24]} radius={0.04} position={[0, 0.018, 0]} receiveShadow>
       <meshStandardMaterial color="#a38342" metalness={0.65} roughness={0.4} />
     </RoundedBox>
-    {squares.map((square) => <BoardSquare key={square} square={square} tile={props.tiles[square]} target={!!props.targets?.has(square)} home={!!props.homeRows?.has(square)} disabled={props.disabled} onSquare={props.onSquare} />)}
-    {occupied.map(({ square, tile }) => <AnimatedPiece key={tile.piece} square={square} tile={tile} selected={props.selected === square} flash={!!props.flash?.has(square)} perspective={props.perspective} disabled={props.disabled} onSquare={props.onSquare} defeatedAt={defeated.has(tile.piece) ? props.battle?.settledAt : undefined} approachTo={props.battle && props.battle.stage !== "settled" && tile.piece === props.battle.attacker ? props.battle.to : undefined} reduceMotion={props.reduceMotion} />)}
+    {squares.map((square) => <BoardSquare key={square} square={square} tile={props.tiles[square]} target={!!props.targets?.has(square)} home={!!props.homeRows?.has(square)} last={!!props.lastMove?.includes(square)} disabled={props.disabled} onSquare={props.onSquare} />)}
+    {occupied.map(({ square, tile }) => <AnimatedPiece key={tile.piece} square={square} tile={tile} selected={props.selected === square} flash={!!props.flash?.has(square)} perspective={props.perspective} disabled={props.disabled} onSquare={props.onSquare} defeatedAt={defeated.has(tile.piece) ? props.battle?.settledAt : undefined} approachTo={props.battle && props.battle.stage !== "settled" && tile.piece === props.battle.attacker ? props.battle.to : undefined} reduceMotion={props.reduceMotion} showRanks={props.showRanks} />)}
     {ghostPieces.map(({ piece, tile }) => tile && <AnimatedPiece key={`ghost-${piece}`} square={piece === props.battle?.attacker ? props.battle.from : props.battle!.to} tile={tile} selected={false} flash={false} perspective={props.perspective} disabled defeatedAt={props.battle?.settledAt} reduceMotion={props.reduceMotion} />)}
     {props.battle && <CipherRing battle={props.battle} reduceMotion={props.reduceMotion} />}
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.36, 0]} receiveShadow>
@@ -208,7 +224,7 @@ export default function BoardScene(props: BoardProps & { resetViewKey?: number; 
   const { perspective, resetViewKey = 0 } = props;
   const reduceMotion = !!useReducedMotion();
   return <div className="relative aspect-[9/7] w-full overflow-hidden rounded-xl border border-[#5a4830] bg-[#121416]" role="img" aria-label="Three dimensional battlefield. Select a piece, then a highlighted square.">
-    <Canvas dpr={[1, 1.5]} camera={{ position: [0, 12, perspective === 0 ? 8 : -8], fov: 42, near: 0.1, far: 100 }} gl={{ antialias: true, powerPreference: "high-performance" }}>
+    <Canvas shadows dpr={[1, 1.5]} camera={{ position: [0, CAM_Y, perspective === 0 ? CAM_Z : -CAM_Z], fov: 38, near: 0.1, far: 100 }} gl={{ antialias: true, powerPreference: "high-performance" }}>
       <Battlefield {...props} resetViewKey={resetViewKey} reduceMotion={reduceMotion} />
     </Canvas>
   </div>;

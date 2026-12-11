@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useAccount } from "wagmi";
 import clsx from "clsx";
@@ -15,7 +15,9 @@ import { FlatPiece } from "./FlatPiece";
 import { play } from "@/lib/sound";
 import { Phase, REASONS, isZero, useGame, useMySide, useSpiesWrite, type PieceView } from "@/hooks/useSpies";
 import { useReferee } from "@/hooks/useReferee";
-import { ARMY, COLS, ROWS, neighbours, rankName, rowOf, verdictText, Verdict, type VerdictCode, errMsg } from "@/lib/game";
+import { useBattles } from "@/hooks/useBattles";
+import { deduce, describe } from "@/lib/intel";
+import { ARMY, COLS, ROWS, RANKS, neighbours, rankName, rowOf, verdictText, Verdict, type VerdictCode, errMsg } from "@/lib/game";
 import { loadArmy } from "@/lib/army";
 import { loadNotes, saveNotes } from "@/lib/notes";
 import { BOT_ADDRESS } from "@/lib/contracts";
@@ -40,6 +42,21 @@ export function GameScreen({ id: raw }: { id: string }) {
   const [now, setNow] = useState(() => Date.now());
   const [dismissedBattle, setDismissedBattle] = useState<string | null>(null);
   const [cameraResetKey, setCameraResetKey] = useState(0);
+  const battleLog = useBattles(id, data?.game.moves);
+  // Last move, found by diffing piece squares between polls (chess-style highlight).
+  const prevSquares = useRef<Record<number, number> | null>(null);
+  const [lastMove, setLastMove] = useState<number[] | null>(null);
+  useEffect(() => {
+    if (!data) return;
+    const cur: Record<number, number> = {};
+    for (const p of data.pieces) if (p.alive) cur[p.index] = p.square;
+    const prev = prevSquares.current;
+    if (prev) for (const k of Object.keys(cur)) {
+      const i = Number(k);
+      if (prev[i] !== undefined && prev[i] !== cur[i]) setLastMove([prev[i], cur[i]]);
+    }
+    prevSquares.current = cur;
+  }, [data]);
 
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -78,6 +95,9 @@ export function GameScreen({ id: raw }: { id: string }) {
   const myTurn = side !== null && game.phase === Phase.Playing && game.turn === side && !game.battlePending && !game.claimPending;
   const isMine = (p: number) => side !== null && Math.floor(p / ARMY) === side;
 
+  // Field intel: what the signed verdicts prove about each surviving enemy piece.
+  const intel = side === null ? {} : deduce(battleLog.data ?? [], mine, isMine);
+
   // Tiles
   const tiles: Record<number, Tile> = {};
   for (const p of pieces) {
@@ -86,7 +106,7 @@ export function GameScreen({ id: raw }: { id: string }) {
     const pSide = Math.floor(p.index / ARMY);
     const r = revealed[p.index];
     if (side === null ? pSide === 0 : pSide === side) tiles[p.square] = { kind: "mine", piece: p.index, rank: r ?? mine[p.index] };
-    else tiles[p.square] = { kind: "enemy", piece: p.index, note: notes[p.index], revealed: r };
+    else tiles[p.square] = { kind: "enemy", piece: p.index, note: notes[p.index], revealed: r, intel: describe(intel[p.index]) };
   }
 
   const sel = selected !== null ? pieces[selected] : null;
@@ -251,6 +271,7 @@ export function GameScreen({ id: raw }: { id: string }) {
               selected={sel ? sel.square : null}
               targets={targets}
               flash={flash}
+              lastMove={lastMove}
               onSquare={onSquare}
               disabled={!!pending || game.battlePending || game.phase === Phase.Finished}
               battle={visibleBattle}
@@ -309,11 +330,12 @@ export function GameScreen({ id: raw }: { id: string }) {
                   </button>
                 )}
                 {(actErr || ref.error) && <p className="mt-3 break-words text-xs text-loss">{actErr || ref.error}</p>}
-                <p className="mt-4 text-xs text-muted">Move {game.moves} · Tap an enemy piece to tag your guess (private to you).</p>
+                <p className="mt-4 text-xs text-muted">Move {game.moves} · Tap an enemy piece to tag your guess (private to you). Blue tags are field intel: what the signed battle verdicts prove about that piece.</p>
               </Panel>
             )}
             <CapturedPieces pieces={pieces} side={side} mine={mine} revealed={revealed} />
-            <RefereeFeed feed={ref.feed} />
+            {side !== null && <RankGuide pieces={pieces} side={side} mine={mine} />}
+            <RefereeFeed feed={ref.feed} history={battleLog.data} />
             {game.phase === Phase.Finished && <div id="verification" className="scroll-mt-24"><VerifyPanel id={id} game={game} pieces={pieces} onRevealed={setRevealed} /></div>}
             <SponsorPanel id={id} game={game} side={side} />
             <p className="text-center text-xs text-muted">
@@ -345,6 +367,26 @@ function CapturedPieces({ pieces, side, mine, revealed }: { pieces: PieceView[];
       </div>)}
     </div>
   </Panel>;
+}
+
+/** Who beats whom, with how many of each rank you still have on the board. */
+function RankGuide({ pieces, side, mine }: { pieces: PieceView[]; side: 0 | 1; mine: Record<number, number> }) {
+  const alive: Record<number, number> = {};
+  for (const p of pieces) if (p.alive && Math.floor(p.index / ARMY) === side && mine[p.index] !== undefined) alive[mine[p.index]] = (alive[mine[p.index]] ?? 0) + 1;
+  return <details className="group rounded-xl border border-line bg-surface">
+    <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 font-display text-lg font-bold">Rank guide<span className="text-xs font-normal text-muted group-open:hidden">Show</span></summary>
+    <div className="px-5 pb-5">
+      <p className="mb-3 text-xs leading-relaxed text-muted">Higher rank wins. Equal ranks both fall. A Spy beats Sergeant and up, but loses to a Private. Anything captures the Flag.</p>
+      <ul className="grid gap-1">
+        {[...RANKS].reverse().map((r) => <li key={r.rank} className="flex items-center gap-2 text-xs">
+          <span className="grid h-7 w-6 place-items-center"><FlatPiece rank={r.rank} /></span>
+          <span className="w-12 font-mono font-bold text-brass">{r.short}</span>
+          <span className="flex-1 text-text/90">{r.name}</span>
+          <span className="font-mono text-muted">{alive[r.rank] ?? 0}/{r.count}</span>
+        </li>)}
+      </ul>
+    </div>
+  </details>;
 }
 
 function NotePicker({ current, onPick }: { current?: number; onPick: (r: number | null) => void }) {

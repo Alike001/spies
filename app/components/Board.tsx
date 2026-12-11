@@ -7,7 +7,7 @@ import { FlatPiece } from "./FlatPiece";
 
 export type Tile =
   | { kind: "mine"; piece: number; rank?: number }
-  | { kind: "enemy"; piece: number; note?: number; revealed?: number };
+  | { kind: "enemy"; piece: number; note?: number; revealed?: number; /** What signed verdicts prove, e.g. "MAJ+ / SPY". */ intel?: string };
 
 export type BoardProps = {
   tiles: Record<number, Tile>;
@@ -17,12 +17,16 @@ export type BoardProps = {
   targets?: Set<number>;
   flash?: Set<number>;
   homeRows?: Set<number>;
+  /** [from, to] of the most recent move, highlighted like a chess board. */
+  lastMove?: number[] | null;
+  /** Show rank labels on known pieces. */
+  showRanks?: boolean;
   onSquare?: (sq: number) => void;
   disabled?: boolean;
 };
 
 export function Board(props: BoardProps) {
-  const { tiles, perspective, selected, targets, flash, homeRows, onSquare, disabled } = props;
+  const { tiles, perspective, selected, targets, flash, homeRows, onSquare, disabled, lastMove } = props;
   const rows = Array.from({ length: ROWS }, (_, i) => (perspective === 0 ? ROWS - 1 - i : i));
   return (
     <div
@@ -49,6 +53,7 @@ export function Board(props: BoardProps) {
                 "relative aspect-square rounded-[7px] outline-none transition focus-visible:ring-2 focus-visible:ring-brass",
                 noMan ? "no-man bg-white/[0.015]" : "bg-white/[0.03]",
                 homeRows?.has(s) && !t && "bg-brass/[0.06] ring-1 ring-inset ring-brass/15",
+                lastMove?.includes(s) && "bg-brass/[0.14]",
                 isTarget && "ring-2 ring-inset ring-brass/70",
                 !disabled && onSquare && "cursor-pointer hover:bg-white/[0.07]",
               )}
@@ -96,6 +101,7 @@ function Piece({ tile, selected, attackable, flash }: { tile: Tile; selected?: b
       )}
     >
       <FlatPiece rank={tile.revealed} sealed={tile.revealed === undefined} />
+      {tile.revealed === undefined && tile.note === undefined && tile.intel && <span className="absolute -right-1 -top-1 whitespace-nowrap rounded-sm border border-steel/70 bg-[#16203a] px-0.5 text-[7px] text-[#cfe0ff]">{tile.intel}</span>}
       {tile.revealed === undefined && tile.note !== undefined && <span className="absolute -right-1 -top-1 rounded-sm border border-[#b7a37a] bg-[#e8d7af] px-0.5 text-[7px] text-[#3b3326]">{rankShort(tile.note)}?</span>}
     </motion.div>
   );

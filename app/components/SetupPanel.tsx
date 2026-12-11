@@ -8,6 +8,7 @@ import { GameBoard } from "./GameBoard";
 import { homeSquares, randomSetup, rankName, RANKS, errMsg } from "@/lib/game";
 import { SPIES_ADDRESS } from "@/lib/contracts";
 import { saveArmy } from "@/lib/army";
+import { loadFormation, saveFormation } from "@/lib/formation";
 import { play } from "@/lib/sound";
 import { sessionAccount, SESSION_TOPUP } from "@/lib/session";
 import { useSpiesWrite, isZero, type GameView } from "@/hooks/useSpies";
@@ -27,6 +28,7 @@ export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; sid
   const [oneTap, setOneTap] = useState(true);
   const [step, setStep] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [savedNote, setSavedNote] = useState<string | null>(null);
   const home = useMemo(() => new Set(homeSquares(side)), [side]);
 
   const tiles: Record<number, Tile> = {};
@@ -132,6 +134,30 @@ export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; sid
         >
           Shuffle layout
         </button>
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <button
+            onClick={() => {
+              saveFormation(side, layout);
+              setSavedNote("Formation saved in this browser.");
+            }}
+            disabled={!!step}
+            className="rounded-md border border-line px-3 py-2 text-xs font-semibold transition hover:border-brass/60 hover:bg-raised"
+          >
+            Save formation
+          </button>
+          <button
+            onClick={() => {
+              const f = loadFormation(side);
+              if (f) setLayout(f);
+              setSavedNote(f ? "Your saved formation is deployed." : "No saved formation yet.");
+            }}
+            disabled={!!step}
+            className="rounded-md border border-line px-3 py-2 text-xs font-semibold transition hover:border-brass/60 hover:bg-raised"
+          >
+            Use saved
+          </button>
+        </div>
+        {savedNote && <p className="mt-2 text-xs text-muted">{savedNote}</p>}
         <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-md border border-line bg-ink/60 p-3 text-sm">
           <input type="checkbox" checked={oneTap} onChange={(e) => setOneTap(e.target.checked)} className="mt-1 accent-[#FFD208]" />
           <span>

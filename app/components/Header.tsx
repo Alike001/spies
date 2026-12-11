@@ -17,7 +17,7 @@ export function Header() {
           </span>
         </Link>
         <nav className="flex items-center gap-1 text-sm">
-          <Link href="/play" className="rounded px-3 py-2 text-muted transition hover:bg-raised hover:text-text">
+          <Link href="/play" className="hidden rounded px-3 py-2 text-muted transition hover:bg-raised hover:text-text sm:block">
             Play
           </Link>
           <Link href="/play#games" className="hidden rounded px-3 py-2 text-muted transition hover:bg-raised hover:text-text lg:block">
@@ -35,6 +35,11 @@ export function Header() {
           </div>
         </nav>
       </div>
+      <nav aria-label="Sections" className="flex justify-around border-t border-line/60 px-2 text-xs sm:hidden">
+        {[["/play", "Play"], ["/play#games", "Watch"], ["/learn", "Boot Camp"], ["/docs", "Docs"]].map(([href, label]) => (
+          <Link key={href} href={href} className="px-3 py-2.5 text-muted transition hover:text-text">{label}</Link>
+        ))}
+      </nav>
     </header>
   );
 }
