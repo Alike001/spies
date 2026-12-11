@@ -187,7 +187,7 @@ function AnimatedPiece({ square, tile, selected, flash, perspective, disabled, o
   </group>;
 }
 
-function Battlefield(props: BoardProps & { resetViewKey: number; battle?: BattleMoment | null; reduceMotion: boolean }) {
+function Battlefield(props: BoardProps & { coordinates?: boolean; resetViewKey: number; battle?: BattleMoment | null; reduceMotion: boolean }) {
   const squares = useMemo(() => Array.from({ length: COLS * ROWS }, (_, i) => i), []);
   const occupied = Object.entries(props.tiles).map(([square, tile]) => ({ square: Number(square), tile }));
   const remembered = useRef(new Map<number, Tile>());
@@ -221,7 +221,7 @@ function Battlefield(props: BoardProps & { resetViewKey: number; battle?: Battle
     {squares.map((square) => <BoardSquare key={square} square={square} tile={props.tiles[square]} target={!!props.targets?.has(square)} home={!!props.homeRows?.has(square)} last={!!props.lastMove?.includes(square)} disabled={props.disabled} onSquare={props.onSquare} />)}
     {occupied.map(({ square, tile }) => <AnimatedPiece key={tile.piece} square={square} tile={tile} selected={props.selected === square} flash={!!props.flash?.has(square)} perspective={props.perspective} disabled={props.disabled} onSquare={props.onSquare} defeatedAt={defeated.has(tile.piece) ? props.battle?.settledAt : undefined} approachTo={props.battle && props.battle.stage !== "settled" && tile.piece === props.battle.attacker ? props.battle.to : undefined} reduceMotion={props.reduceMotion} showRanks={props.showRanks} />)}
     {ghostPieces.map(({ piece, tile }) => tile && <AnimatedPiece key={`ghost-${piece}`} square={piece === props.battle?.attacker ? props.battle.from : props.battle!.to} tile={tile} selected={false} flash={false} perspective={props.perspective} disabled defeatedAt={props.battle?.settledAt} reduceMotion={props.reduceMotion} />)}
-    <Coordinates />
+    {props.coordinates !== false && <Coordinates />}
     {props.battle && <CipherRing battle={props.battle} reduceMotion={props.reduceMotion} />}
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.36, 0]} receiveShadow>
       <planeGeometry args={[200, 200]} /><meshStandardMaterial color="#11100f" roughness={1} />
@@ -230,7 +230,7 @@ function Battlefield(props: BoardProps & { resetViewKey: number; battle?: Battle
   </>;
 }
 
-export default function BoardScene(props: BoardProps & { resetViewKey?: number; battle?: BattleMoment | null }) {
+export default function BoardScene(props: BoardProps & { coordinates?: boolean; resetViewKey?: number; battle?: BattleMoment | null }) {
   const { perspective, resetViewKey = 0 } = props;
   const reduceMotion = !!useReducedMotion();
   return <div className="relative aspect-[9/7] w-full overflow-hidden rounded-xl border border-[#5a4830] bg-[#121416]" role="img" aria-label="Three dimensional battlefield. Select a piece, then a highlighted square.">

@@ -8,7 +8,7 @@ import { MuteButton } from "./MuteButton";
 export function Header() {
   return (
     <header className="sticky top-0 z-40 border-b border-line/70 bg-ink/80 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
         <Link href="/" className="group flex items-center gap-2.5">
           <Logo className="h-7 w-7 transition-transform group-hover:-rotate-6" />
           <span className="font-display text-xl font-extrabold tracking-tight">Spies</span>
@@ -27,10 +27,10 @@ export function Header() {
             Watch
           </Link>
           <Link href="/learn" className="hidden rounded px-3 py-2 text-muted transition hover:bg-raised hover:text-text sm:block">
-            Boot Camp
+            Learn
           </Link>
           <Link href="/docs" className="hidden rounded px-3 py-2 text-muted transition hover:bg-raised hover:text-text sm:block">
-            Docs
+            How it works
           </Link>
           <MuteButton />
           <div className="ml-2">
@@ -39,7 +39,7 @@ export function Header() {
         </nav>
       </div>
       <nav aria-label="Sections" className="flex justify-around border-t border-line/60 px-2 text-xs sm:hidden">
-        {[["/practice", "Practice"], ["/play", "Play"], ["/learn", "Boot Camp"], ["/docs", "Docs"]].map(([href, label]) => (
+        {[["/play", "Play"], ["/practice", "Practice"], ["/learn", "Learn"], ["/play#games", "Watch"]].map(([href, label]) => (
           <Link key={href} href={href} className="px-3 py-2.5 text-muted transition hover:text-text">{label}</Link>
         ))}
       </nav>

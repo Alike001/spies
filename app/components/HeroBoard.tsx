@@ -56,7 +56,7 @@ export function HeroBoard() {
         <span className="text-[#f4e8ca]">The battlefield</span>
         <span className="text-muted">Illustrative view</span>
       </div>
-      <BoardScene tiles={TILES} perspective={0} disabled selected={beat === 1 ? 21 : null} targets={new Set()} flash={new Set()} />
+      <BoardScene coordinates={false} tiles={TILES} perspective={0} disabled selected={beat === 1 ? 21 : null} targets={new Set()} flash={new Set()} />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[#0b0c10] via-[#0b0c10]/90 to-transparent px-4 pb-4 pt-16 sm:px-6 sm:pb-6">
         <div className="flex items-end justify-between gap-4">
           <div aria-live="off">

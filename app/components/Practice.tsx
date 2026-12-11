@@ -123,13 +123,13 @@ export function Practice() {
     pending.current = { state: result.state, battle: result.battle };
     const base: BattleMoment = { handle: fakeHandle(), attacker: id, defender: result.battle.defender, from, to, stage: "computing" };
     setBattle(base);
-    later(700, () => setBattle((b) => b && b.handle === base.handle ? { ...b, stage: "decrypting" } : b));
-    later(1350, () => setBattle((b) => b && b.handle === base.handle ? { ...b, stage: "settling" } : b));
-    later(1800, () => {
+    later(450, () => setBattle((b) => b && b.handle === base.handle ? { ...b, stage: "decrypting" } : b));
+    later(900, () => setBattle((b) => b && b.handle === base.handle ? { ...b, stage: "settling" } : b));
+    later(1250, () => {
       setBattle((b) => b && b.handle === base.handle ? { ...b, stage: "settled", verdict: result.battle!.verdict, settledAt: Date.now() } : b);
       finishBattle();
     });
-    later(3600, () => setBattle((b) => (b?.handle === base.handle ? null : b)));
+    later(2500, () => setBattle((b) => (b?.handle === base.handle ? null : b)));
   }, [finishBattle, later]);
 
   // The computer replies after a short think.
