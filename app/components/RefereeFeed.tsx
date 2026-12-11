@@ -4,6 +4,9 @@ import clsx from "clsx";
 import { AnimatePresence, motion } from "motion/react";
 import type { RefereeEntry } from "@/hooks/useReferee";
 import { explorerTx } from "@/lib/contracts";
+import type { BattleLog } from "@/hooks/useBattles";
+
+const VERDICT_LABEL = ["Attacker won", "Defender held", "Both fell", "Flag captured", "Attacker's flag lost"];
 
 const STAGES: RefereeEntry["stage"][] = ["decrypting", "settling", "settled"];
 const short = (h: string) => `${h.slice(0, 10)}…${h.slice(-6)}`;
@@ -12,7 +15,7 @@ const short = (h: string) => `${h.slice(0, 10)}…${h.slice(-6)}`;
  * Makes the invisible visible: for every encrypted result the chain produces, shows the ciphertext
  * handle, the threshold-KMS decryption and the on-chain signature check, step by step.
  */
-export function RefereeFeed({ feed }: { feed: RefereeEntry[] }) {
+export function RefereeFeed({ feed, history = [] }: { feed: RefereeEntry[]; history?: BattleLog[] }) {
   return (
     <section className="rounded-xl border border-line bg-surface p-5">
       <div className="flex items-center justify-between">
@@ -21,7 +24,19 @@ export function RefereeFeed({ feed }: { feed: RefereeEntry[] }) {
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-win" /> on-chain
         </span>
       </div>
-      {feed.length === 0 ? (
+      {feed.length === 0 && history.length > 0 ? (
+        <>
+          <p className="mt-2 text-xs text-muted">Every battle in this game, judged on encrypted ranks. Each verdict was signed by the KMS and checked on-chain.</p>
+          <ol className="mt-3 space-y-1.5">
+            {history.map((b, i) => (
+              <li key={b.tx} className="flex items-center justify-between gap-2 rounded-lg border border-line bg-ink/60 px-3 py-2 text-xs">
+                <span><span className="font-mono text-muted">#{i + 1}</span> <span className="font-semibold text-text">{VERDICT_LABEL[b.verdict] ?? "Verdict"}</span></span>
+                <a href={explorerTx(b.tx)} target="_blank" rel="noreferrer" className="text-win hover:underline">Signature ✓ ↗</a>
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : feed.length === 0 ? (
         <p className="mt-2 text-sm text-muted">
           When pieces clash, you&apos;ll see the encrypted verdict here, then its KMS-signed decryption, then the signature check on-chain.
           Ranks stay hidden during play. After the game, anyone can reveal them for an audit.

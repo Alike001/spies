@@ -53,11 +53,11 @@ export function VerifyPanel({ id, game, pieces, onRevealed }: { id: bigint; game
   return (
     <Panel title="Replay & Verify">
       <p className="text-sm text-muted">
-        Reveal every rank and re-check all {list.length} battle{list.length === 1 ? "" : "s"} yourself. If the referee had lied even once, it would show here.
+        Reveal every rank and re-check {battles.data === undefined ? "every battle" : `all ${list.length} battle${list.length === 1 ? "" : "s"}`} yourself. If the referee had lied even once, it would show here.
       </p>
       {!ranks && (
         <button onClick={verify} disabled={!!busy} className="mt-3 w-full rounded-md bg-brass px-4 py-2.5 font-semibold text-ink disabled:opacity-70">
-          {busy ?? "Reveal & verify"}
+          {busy ?? (game.revealed ? "Verify every verdict (no wallet needed)" : "Reveal & verify")}
         </button>
       )}
       {err && <p className="mt-2 break-words text-xs text-loss">{err}</p>}
