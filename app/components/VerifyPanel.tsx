@@ -73,7 +73,7 @@ export function VerifyPanel({ id, game, pieces, onRevealed }: { id: bigint; game
                   {i + 1}. {rankName(ranks[c.attacker])} → {rankName(ranks[c.defender])}: {VERDICTS[c.verdict]}
                 </span>
                 <a href={explorerTx(c.tx)} target="_blank" rel="noreferrer" className={c.mine === c.verdict ? "text-win" : "text-loss"}>
-                  {c.mine === c.verdict ? "✓" : "✗"} ↗
+                  {c.mine === c.verdict ? "✓" : "✗"} →
                 </a>
               </li>
             ))}

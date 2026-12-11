@@ -8,6 +8,7 @@ import { spiesAbi } from "@/lib/abi";
 import { useSpiesWrite } from "@/hooks/useSpies";
 import { ReadyChecklist } from "@/components/ReadyChecklist";
 import { LiveGames } from "@/components/LiveGames";
+import Link from "next/link";
 
 export default function PlayPage() {
   const { send } = useSpiesWrite();
@@ -61,6 +62,16 @@ export default function PlayPage() {
         </div>
         <span className="border-l border-brass/60 pl-4 text-xs leading-relaxed text-muted">No entry fee or stakes<br />Sepolia test ETH pays gas</span>
       </div>
+      <Link href="/practice" className="group mt-8 flex flex-col gap-4 rounded-xl border border-brass/50 bg-[radial-gradient(circle_at_85%_20%,rgba(255,210,8,.12),transparent_55%),#1c1e23] p-6 transition hover:border-brass sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[.2em] text-brass">New here? Start without a wallet</p>
+          <h2 className="mt-1 font-display text-2xl font-bold">Practice against the computer</h2>
+          <p className="mt-1 max-w-xl text-sm text-muted">A full game in your browser with a guided tour. No wallet, no test ETH, no waiting for blocks.</p>
+        </div>
+        <span className="inline-flex shrink-0 items-center justify-center rounded-md bg-brass px-5 py-3 font-bold text-ink transition group-hover:bg-[#ffe055]">Play practice →</span>
+      </Link>
+      <h2 className="mt-12 font-display text-2xl font-bold">Play on Sepolia</h2>
+      <p className="mt-1 text-sm text-muted">Real encrypted ranks, judged on-chain. Three quick checks first.</p>
       <ReadyChecklist onReady={setReady} />
 
       <section className="mt-12">
@@ -133,7 +144,7 @@ function ModeCard(p: { number: string; title: string; eyebrow: string; body: str
           p.primary ? "bg-brass text-ink hover:bg-[#ffe055]" : "border border-[#766951] hover:border-steel hover:bg-steel/5"
         }`}
       >
-        {p.action} <span aria-hidden="true">↗</span>
+        {p.action} <span aria-hidden="true">→</span>
       </button>
     </article>
   );

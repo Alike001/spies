@@ -210,7 +210,7 @@ export function BootCamp() {
               <li className="py-2">A Spy beats officers, but a Private beats a Spy.</li>
               <li className="py-2">Any piece captures the Flag.</li>
             </ul>
-            <Link href="/docs#rules" className="mt-3 inline-block text-xs font-bold text-brass underline-offset-4 hover:underline">See all 15 ranks ↗</Link>
+            <Link href="/docs#rules" className="mt-3 inline-block text-xs font-bold text-brass underline-offset-4 hover:underline">See all 15 ranks →</Link>
           </section>
           <p className="text-center text-xs text-muted">
             Practice runs in your browser. Real games run on Ethereum Sepolia.

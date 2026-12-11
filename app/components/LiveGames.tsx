@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useAccount, usePublicClient } from "wagmi";
 import { spiesAbi } from "@/lib/abi";
 import { SPIES_ADDRESS } from "@/lib/contracts";
+import { closedRooms, roomListed } from "@/lib/rooms";
 
 const PHASE = ["", "Waiting for player", "Deploying armies", "In battle", "Finished"];
 const ZERO = "0x0000000000000000000000000000000000000000";
@@ -26,6 +27,9 @@ export function LiveGames({ limit = 8 }: { limit?: number }) {
   });
   if (!data || data.count === 0) return null;
   const me = address?.toLowerCase();
+  const closed = closedRooms();
+  // Unjoined friend rooms that were closed or went stale are not worth a row.
+  const shown = data.games.filter(({ id, g }) => Number(g.phase) !== 1 || roomListed(id.toString(), Number(g.lastActionAt), Date.now() / 1000, closed));
   return (
     <section id="games" className="mt-10 scroll-mt-24">
       <div className="flex items-end justify-between gap-4">
@@ -33,7 +37,7 @@ export function LiveGames({ limit = 8 }: { limit?: number }) {
         <span className="text-xs text-muted">{data.count} games created on Sepolia</span>
       </div>
       <div className="mt-4 divide-y divide-line border-y border-line">
-        {data.games.map(({ id, g }) => {
+        {shown.map(({ id, g }) => {
           const phase = Number(g.phase);
           const mine = !!me && (g.players[0].toLowerCase() === me || g.players[1].toLowerCase() === me);
           const open = phase === 1 && !mine;
@@ -43,7 +47,7 @@ export function LiveGames({ limit = 8 }: { limit?: number }) {
               <span className="text-sm font-semibold">{g.vsBot ? "Against the computer" : "Two-player match"}</span>
               <span className={`hidden text-xs sm:block ${phase === 3 ? "text-win" : phase === 1 ? "text-brass" : "text-muted"}`}><span aria-hidden="true">● </span>{PHASE[phase]}</span>
               <span className="hidden text-xs text-muted sm:block">{Number(g.moves)} moves</span>
-              <span className="text-right text-xs font-bold text-steel group-hover:text-brass">{mine ? "Resume ↗" : open ? "Join ↗" : phase === 4 ? "Replay & verify ↗" : "Watch ↗"}</span>
+              <span className="text-right text-xs font-bold text-steel group-hover:text-brass">{mine ? "Resume →" : open ? "Join →" : phase === 4 ? "Replay & verify →" : "Watch →"}</span>
               <span className="col-start-2 text-xs text-muted sm:hidden">{PHASE[phase]} · {Number(g.moves)} moves{g.sponsor !== ZERO ? " · Sponsored" : ""}</span>
             </Link>
           );

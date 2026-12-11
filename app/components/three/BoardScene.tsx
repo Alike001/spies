@@ -83,6 +83,15 @@ function CipherRing({ battle, reduceMotion }: { battle: BattleMoment; reduceMoti
   </group>;
 }
 
+/** Chess-style coordinates on the brass rim: files a–i along Gold's edge, ranks 1–8 up the side. */
+function Coordinates() {
+  const label = "pointer-events-none select-none font-mono text-[11px] font-bold text-[#e6cf8f]/80";
+  return <>
+    {Array.from({ length: COLS }, (_, c) => <Html zIndexRange={[20, 0]} key={`f${c}`} center position={[c - 4, 0.06, 4.08]} distanceFactor={9} ><span className={label}>{"abcdefghi"[c]}</span></Html>)}
+    {Array.from({ length: ROWS }, (_, r) => <Html zIndexRange={[20, 0]} key={`r${r}`} center position={[-4.62, 0.06, 3.5 - r]} distanceFactor={9} ><span className={label}>{r + 1}</span></Html>)}
+  </>;
+}
+
 function CrossedSwords() {
   return <group position={[0, 0.17, 0]}>
     {[-1, 1].map((direction) => <group key={direction} rotation={[0, direction * 0.55, direction * 0.7]}>
@@ -166,13 +175,13 @@ function AnimatedPiece({ square, tile, selected, flash, perspective, disabled, o
     }} onPointerOver={(event) => { event.stopPropagation(); setHovered(true); }} onPointerOut={() => setHovered(false)}>
       <Figurine sealed={tile.kind === "enemy" && tile.revealed === undefined} rank={tile.kind === "mine" ? tile.rank : tile.revealed} selected={selected || hovered || flash} />
     </group>
-    {note !== undefined && <Html center position={[0, 1.09, 0]} distanceFactor={8} style={{ pointerEvents: "none" }}>
+    {note !== undefined && <Html zIndexRange={[20, 0]} center position={[0, 1.09, 0]} distanceFactor={8} style={{ pointerEvents: "none" }}>
       <span className="rounded-sm border border-[#b7a37a] bg-[#e8d7af] px-1.5 py-0.5 text-[10px] font-bold text-[#3b3326] shadow-md">{rankShort(note)}?</span>
     </Html>}
-    {intel !== undefined && <Html center position={[0, 1.09, 0]} distanceFactor={8} style={{ pointerEvents: "none" }}>
+    {intel !== undefined && <Html zIndexRange={[20, 0]} center position={[0, 1.09, 0]} distanceFactor={8} style={{ pointerEvents: "none" }}>
       <span title="Proven by signed battle verdicts" className="whitespace-nowrap rounded-sm border border-steel/70 bg-[#16203a]/95 px-1.5 py-0.5 text-[10px] font-bold text-[#cfe0ff] shadow-md">{intel}</span>
     </Html>}
-    {badge !== undefined && <Html center position={[0, 0.02, 0.42]} distanceFactor={8} style={{ pointerEvents: "none" }}>
+    {badge !== undefined && <Html zIndexRange={[20, 0]} center position={[0, 0.02, 0.42]} distanceFactor={8} style={{ pointerEvents: "none" }}>
       <span className={`whitespace-nowrap rounded-[3px] px-1 py-px font-mono text-[10px] font-bold leading-none shadow ${tile.kind === "mine" ? "bg-[#f3e9cf] text-[#3b2f14]" : "bg-[#cfe0ff] text-[#16203a]"}`}>{rankShort(badge)}</span>
     </Html>}
   </group>;
@@ -212,6 +221,7 @@ function Battlefield(props: BoardProps & { resetViewKey: number; battle?: Battle
     {squares.map((square) => <BoardSquare key={square} square={square} tile={props.tiles[square]} target={!!props.targets?.has(square)} home={!!props.homeRows?.has(square)} last={!!props.lastMove?.includes(square)} disabled={props.disabled} onSquare={props.onSquare} />)}
     {occupied.map(({ square, tile }) => <AnimatedPiece key={tile.piece} square={square} tile={tile} selected={props.selected === square} flash={!!props.flash?.has(square)} perspective={props.perspective} disabled={props.disabled} onSquare={props.onSquare} defeatedAt={defeated.has(tile.piece) ? props.battle?.settledAt : undefined} approachTo={props.battle && props.battle.stage !== "settled" && tile.piece === props.battle.attacker ? props.battle.to : undefined} reduceMotion={props.reduceMotion} showRanks={props.showRanks} />)}
     {ghostPieces.map(({ piece, tile }) => tile && <AnimatedPiece key={`ghost-${piece}`} square={piece === props.battle?.attacker ? props.battle.from : props.battle!.to} tile={tile} selected={false} flash={false} perspective={props.perspective} disabled defeatedAt={props.battle?.settledAt} reduceMotion={props.reduceMotion} />)}
+    <Coordinates />
     {props.battle && <CipherRing battle={props.battle} reduceMotion={props.reduceMotion} />}
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.36, 0]} receiveShadow>
       <planeGeometry args={[200, 200]} /><meshStandardMaterial color="#11100f" roughness={1} />

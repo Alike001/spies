@@ -27,14 +27,14 @@ export default function Home() {
               Your army has ranks. Theirs is sealed. Move, clash, and find the Flag in a strategy game where the blockchain judges a battle without reading either rank.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link href="/play" className="inline-flex min-h-12 items-center justify-center rounded-md bg-brass px-6 font-bold text-ink transition hover:-translate-y-0.5 hover:bg-[#ffe055] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass">
-                Enter the war room <span className="ml-3" aria-hidden="true">↗</span>
+              <Link href="/practice" className="inline-flex min-h-12 items-center justify-center rounded-md bg-brass px-6 font-bold text-ink transition hover:-translate-y-0.5 hover:bg-[#ffe055] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass">
+                Play now, no wallet <span className="ml-3" aria-hidden="true">→</span>
               </Link>
-              <Link href="/learn" className="inline-flex min-h-12 items-center justify-center rounded-md border border-[#766951] px-6 font-semibold text-text transition hover:border-brass hover:bg-brass/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass">
-                Learn the rules
+              <Link href="/play" className="inline-flex min-h-12 items-center justify-center rounded-md border border-[#766951] px-6 font-semibold text-text transition hover:border-brass hover:bg-brass/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brass">
+                Play on Sepolia
               </Link>
             </div>
-            <p className="mt-5 text-xs leading-relaxed text-muted">No entry fee or stakes. Sepolia test ETH pays gas. Learn without a wallet.</p>
+            <p className="mt-5 text-xs leading-relaxed text-muted">Practice in your browser in one click, with a guided tour. Real matches are free too: no entry fee or stakes, Sepolia test ETH pays gas. <Link href="/learn" className="text-[#d9c497] underline-offset-4 hover:underline">Or learn the rules in 5 lessons.</Link></p>
           </div>
           <HeroBoard />
         </div>
@@ -65,7 +65,7 @@ export default function Home() {
             <p className="text-[11px] font-bold uppercase tracking-[.2em] text-brass">Why the seal matters</p>
             <h2 className="mt-3 max-w-xl font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">A referee that never knows your army.</h2>
             <p className="mt-5 max-w-xl text-base leading-relaxed text-muted">In a traditional hidden-rank game, a person or server must inspect both pieces to settle a clash. Spies compares encrypted ranks on Sepolia. During play, your opponent and the public chain cannot read your ranks.</p>
-            <Link href="/docs" className="mt-6 inline-block text-sm font-bold text-brass underline decoration-brass/40 underline-offset-4 hover:decoration-brass">See how the proof works ↗</Link>
+            <Link href="/docs" className="mt-6 inline-block text-sm font-bold text-brass underline decoration-brass/40 underline-offset-4 hover:decoration-brass">See how the proof works →</Link>
           </div>
           <div className="grid gap-0 border-y border-line sm:grid-cols-2 sm:border-y-0 sm:border-x">
             <div className="p-5 sm:p-7">
@@ -88,7 +88,7 @@ export default function Home() {
             <p className="text-[11px] font-bold uppercase tracking-[.2em] text-brass">The proof is playable</p>
             <h2 className="mt-3 font-display text-3xl font-bold tracking-tight sm:text-4xl">Watch the board. Check the chain.</h2>
           </div>
-          <a href={explorerAddr(SPIES_ADDRESS)} target="_blank" rel="noreferrer" className="text-sm font-semibold text-steel underline-offset-4 hover:underline">Verified Sepolia contract ↗</a>
+          <a href={explorerAddr(SPIES_ADDRESS)} target="_blank" rel="noreferrer" className="text-sm font-semibold text-steel underline-offset-4 hover:underline">Verified Sepolia contract →</a>
         </div>
         <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted">Spectate a match without a wallet. Finished games can be opened and audited. Every game shown here is read from the deployed contract.</p>
         <LiveGames limit={4} />
@@ -100,7 +100,7 @@ export default function Home() {
             <h2 className="font-display text-3xl font-bold tracking-tight">The next move is yours.</h2>
             <p className="mt-2 text-sm text-muted">Play the computer, challenge a friend, or watch from the sidelines.</p>
           </div>
-          <Link href="/play" className="inline-flex min-h-12 items-center justify-center rounded-md bg-brass px-7 font-bold text-ink hover:bg-[#ffe055]">Choose a match ↗</Link>
+          <Link href="/play" className="inline-flex min-h-12 items-center justify-center rounded-md bg-brass px-7 font-bold text-ink hover:bg-[#ffe055]">Choose a match →</Link>
         </div>
       </section>
 
@@ -109,8 +109,8 @@ export default function Home() {
           <span>Spies · built for Zama Developer Program Season 5 · Confidential Gaming</span>
           <nav className="flex flex-wrap gap-x-5 gap-y-2" aria-label="Footer">
             <Link className="hover:text-text" href="/docs">How it works</Link>
-            <a className="hover:text-text" href={explorerAddr(SPIES_ADDRESS)} target="_blank" rel="noreferrer">Contract ↗</a>
-            <a className="hover:text-text" href="https://github.com/Alike001/spies" target="_blank" rel="noreferrer">Source ↗</a>
+            <a className="hover:text-text" href={explorerAddr(SPIES_ADDRESS)} target="_blank" rel="noreferrer">Contract →</a>
+            <a className="hover:text-text" href="https://github.com/Alike001/spies" target="_blank" rel="noreferrer">Source →</a>
             <span>BSD-3-Clause-Clear</span>
           </nav>
         </div>

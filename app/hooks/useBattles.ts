@@ -9,7 +9,7 @@ const resolved = parseAbiItem("event BattleResolved(uint256 indexed id, uint8 at
 
 // Some public RPCs prune old logs ("pruned history unavailable"), so history reads use an
 // archive-capable gateway first and fall back to the app's RPC.
-const logsClient = createPublicClient({
+export const logsClient = createPublicClient({
   chain: sepolia,
   transport: fallback([
     http("https://sepolia.gateway.tenderly.co"),

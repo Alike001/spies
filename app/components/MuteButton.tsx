@@ -5,7 +5,9 @@ import { isMuted, setMuted, play } from "@/lib/sound";
 
 export function MuteButton() {
   const [muted, setM] = useState(false);
-  useEffect(() => setM(isMuted()), []);
+  useEffect(() => {
+    setM(isMuted());
+  }, []);
   return (
     <button
       onClick={() => {

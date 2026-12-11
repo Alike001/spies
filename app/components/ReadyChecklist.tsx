@@ -15,12 +15,16 @@ export function ReadyChecklist({ onReady }: { onReady: (ready: boolean) => void 
   const { data: bal } = useBalance({ address, chainId: SEPOLIA_ID, query: { refetchInterval: 10_000 } });
   const { switchChain, isPending } = useSwitchChain();
   const [trained, setTrained] = useState(false);
-  useEffect(() => setTrained(localStorage.getItem("spies.bootcamp") === "done"), []);
+  useEffect(() => {
+    setTrained(localStorage.getItem("spies.bootcamp") === "done");
+  }, []);
 
   const onSepolia = isConnected && chainId === SEPOLIA_ID;
   const funded = !!bal && bal.value >= MIN;
   const ready = isConnected && onSepolia && funded;
-  useEffect(() => onReady(ready), [ready, onReady]);
+  useEffect(() => {
+    onReady(ready);
+  }, [ready, onReady]);
 
   const steps = [
     {
@@ -51,7 +55,7 @@ export function ReadyChecklist({ onReady }: { onReady: (ready: boolean) => void 
             ["PoW faucet", "https://sepolia-faucet.pk910.de/"],
           ].map(([l, h]) => (
             <a key={h} href={h} target="_blank" rel="noreferrer" className="rounded-md border border-line px-3 py-1.5 hover:bg-raised">
-              {l} ↗
+              {l} →
             </a>
           ))}
         </div>

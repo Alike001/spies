@@ -18,19 +18,23 @@ const stages = ["FHE verdict", "KMS decrypt", "On-chain proof"];
 const activeStep = (stage: BattleMoment["stage"]) =>
   stage === "computing" ? 0 : stage === "decrypting" ? 1 : stage === "settling" ? 2 : stage === "settled" ? 3 : -1;
 
-export function BattleCinematic({ moment, result, tone, onSkip }: {
+const practiceStages = ["Ranks meet", "Referee decides", "Board updates"];
+
+export function BattleCinematic({ moment, result, tone, onSkip, practice = false }: {
   moment: BattleMoment | null;
   result: string | null;
   tone: "win" | "loss" | "neutral";
   onSkip: () => void;
+  /** Practice mode: same show, honest labels (judged in the browser, nothing on-chain). */
+  practice?: boolean;
 }) {
   const reduceMotion = useReducedMotion();
   const step = moment ? activeStep(moment.stage) : -1;
   const isResult = moment?.stage === "settled";
   const title = moment?.stage === "failed" ? "The referee is retrying" :
     isResult ? result ?? "Battle settled" :
-    moment?.stage === "settling" ? "Settling the result on Sepolia" :
-    moment?.stage === "decrypting" ? "The KMS is reading the verdict" : "Two encrypted ranks meet";
+    moment?.stage === "settling" ? practice ? "The board updates" : "Settling the result on Sepolia" :
+    moment?.stage === "decrypting" ? practice ? "The referee decides" : "The KMS is reading the verdict" : practice ? "Two hidden ranks meet" : "Two encrypted ranks meet";
   const resultColor = tone === "win" ? "border-win text-win" : tone === "loss" ? "border-loss text-loss" : "border-brass text-brass";
 
   return (
@@ -56,7 +60,7 @@ export function BattleCinematic({ moment, result, tone, onSkip }: {
             </motion.div>
           )}
           <div className="relative z-10 max-w-md">
-            <p className="text-[10px] font-bold uppercase tracking-[0.35em] text-steel">On-chain battle · ranks concealed</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.35em] text-steel">{practice ? "Practice battle · judged in your browser" : "On-chain battle · ranks concealed"}</p>
             <AnimatePresence mode="wait">
               <motion.h2
                 key={title}
@@ -69,15 +73,15 @@ export function BattleCinematic({ moment, result, tone, onSkip }: {
                 {title}
               </motion.h2>
             </AnimatePresence>
-            <p className="mt-3 break-all font-mono text-[10px] text-steel/90">ciphertext {moment.handle.slice(0, 14)}…{moment.handle.slice(-10)}</p>
+            {!practice && <p className="mt-3 break-all font-mono text-[10px] text-steel/90">ciphertext {moment.handle.slice(0, 14)}…{moment.handle.slice(-10)}</p>}
             <div className="mt-3 grid grid-cols-3 gap-1.5 sm:mt-5">
-              {stages.map((label, index) => (
+              {(practice ? practiceStages : stages).map((label, index) => (
                 <span key={label} className={`rounded border px-1.5 py-2 text-[10px] font-semibold sm:text-xs ${step > index ? "border-win/50 bg-win/15 text-win" : step === index ? "border-brass/60 bg-brass/15 text-brass" : "border-line bg-ink/75 text-muted"}`}>
                   {step > index ? "✓ " : ""}{label}
                 </span>
               ))}
             </div>
-            <p className="mt-3 hidden text-xs text-muted sm:block">{isResult ? "The on-chain verdict is final. Piece ranks stay hidden during play." : "The result appears when the real KMS proof and transaction complete."}</p>
+            <p className="mt-3 hidden text-xs text-muted sm:block">{practice ? "On Sepolia, this verdict is computed on encrypted ranks and signed by the KMS." : isResult ? "The on-chain verdict is final. Piece ranks stay hidden during play." : "The result appears when the real KMS proof and transaction complete."}</p>
           </div>
           <button type="button" onClick={onSkip} className="pointer-events-auto absolute bottom-3 right-3 z-10 rounded border border-line bg-ink/95 px-3 py-1.5 text-xs font-semibold text-text hover:border-brass focus-visible:outline-2 focus-visible:outline-brass">
             Skip animation

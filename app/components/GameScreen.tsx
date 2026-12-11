@@ -11,16 +11,28 @@ import { SetupPanel, Panel } from "./SetupPanel";
 import { VerifyPanel } from "./VerifyPanel";
 import { SponsorPanel } from "./SponsorPanel";
 import { RefereeFeed } from "./RefereeFeed";
-import { FlatPiece } from "./FlatPiece";
 import { play } from "@/lib/sound";
-import { Phase, REASONS, isZero, useGame, useMySide, useSpiesWrite, type PieceView } from "@/hooks/useSpies";
+import { Phase, REASONS, isZero, useGame, useMySide, useSpiesWrite } from "@/hooks/useSpies";
 import { useReferee } from "@/hooks/useReferee";
 import { useBattles } from "@/hooks/useBattles";
+import { useMoves } from "@/hooks/useMoves";
+import { FallenPieces, FlagAlert, MoveList, RankGuide } from "./GamePanels";
+import { Tour, useTour, type TourStep } from "./Tour";
+import { useRouter } from "next/navigation";
+import { closeRoom } from "@/lib/rooms";
 import { deduce, describe } from "@/lib/intel";
-import { ARMY, COLS, ROWS, RANKS, neighbours, rankName, rowOf, verdictText, Verdict, type VerdictCode, errMsg } from "@/lib/game";
+import { ARMY, COLS, ROWS, neighbours, rankName, rowOf, verdictText, Verdict, type VerdictCode, errMsg } from "@/lib/game";
 import { loadArmy } from "@/lib/army";
 import { loadNotes, saveNotes } from "@/lib/notes";
-import { BOT_ADDRESS } from "@/lib/contracts";
+import { BOT_ADDRESS, explorerTx } from "@/lib/contracts";
+
+const GAME_TOUR: TourStep[] = [
+  { target: "board", title: "The live battlefield", body: "This board is read from the Sepolia contract every few seconds. Your figurines show the ranks only you can decrypt. The cloaked pieces are your opponent's encrypted army." },
+  { target: "turn", title: "Your turn and status", body: "When it says Your move, tap a piece and then a glowing square. Each move is a real transaction, signed by your one-tap key so no wallet pop-up interrupts you." },
+  { target: "moves", title: "The score sheet", body: "Every move, chess-style, straight from chain logs. Click one to open its transaction." },
+  { target: "referee", title: "The referee, live", body: "When pieces clash, watch the encrypted verdict, its KMS-signed decryption and the on-chain signature check, step by step." },
+  { target: "guide", title: "Rank guide", body: "Who beats whom, and how many of each rank you still have." },
+];
 
 const short = (a: string) => (a.toLowerCase() === BOT_ADDRESS.toLowerCase() ? "Computer" : `${a.slice(0, 6)}…${a.slice(-4)}`);
 
@@ -43,6 +55,9 @@ export function GameScreen({ id: raw }: { id: string }) {
   const [dismissedBattle, setDismissedBattle] = useState<string | null>(null);
   const [cameraResetKey, setCameraResetKey] = useState(0);
   const battleLog = useBattles(id, data?.game.moves);
+  const moveLog = useMoves(id, data?.game.moves, data?.game.battlePending);
+  const router = useRouter();
+  const tour = useTour("game", data?.game.phase === Phase.Playing && side !== null);
   // Last move, found by diffing piece squares between polls (chess-style highlight).
   const prevSquares = useRef<Record<number, number> | null>(null);
   const [lastMove, setLastMove] = useState<number[] | null>(null);
@@ -200,12 +215,21 @@ export function GameScreen({ id: raw }: { id: string }) {
   const canTimeout =
     side !== null && !game.vsBot && game.phase === Phase.Playing && game.turn !== side && !game.battlePending && idle > 600;
 
+  const myAlive: Record<number, number> = {};
+  let flagThreat = false;
+  for (const pc of pieces) {
+    if (!pc.alive || !isMine(pc.index) || mine[pc.index] === undefined) continue;
+    myAlive[mine[pc.index]] = (myAlive[mine[pc.index]] ?? 0) + 1;
+    if (mine[pc.index] === 0 && game.phase === Phase.Playing) flagThreat = neighbours(pc.square).some((t) => board[t] && !isMine(board[t] - 1));
+  }
+
   const opponent = side === null ? null : game.vsBot ? "Computer" : isZero(game.players[1 - side]) ? "waiting…" : short(game.players[1 - side]);
   const shareUrl = typeof window !== "undefined" ? window.location.href : "";
 
   return (
     <Shell>
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <Link href="/play" className="text-xs text-muted hover:text-text">← Back to the war room</Link>
+      <div className="mb-5 mt-2 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-widest text-muted">Game #{raw}{game.vsBot ? " · vs Computer" : ""}</p>
           <h1 className="font-display text-3xl font-extrabold tracking-tight">
@@ -215,7 +239,8 @@ export function GameScreen({ id: raw }: { id: string }) {
             {game.phase === Phase.Finished && (side === null ? "Match complete" : game.winner === side ? "Victory" : "Defeat")}
           </h1>
         </div>
-        <div className="flex items-center gap-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 text-sm">
+          {game.phase === Phase.Playing && side !== null && <button onClick={tour.start} className="rounded-full border border-line px-3 py-1 text-xs font-semibold text-muted hover:border-brass hover:text-text">? Tour</button>}
           <Chip color="bg-brass">{side === null ? short(game.players[0]) : "You"}</Chip>
           <span className="text-muted">vs</span>
           <Chip color="bg-steel">{side === null ? (game.vsBot ? "Computer" : short(game.players[1])) : opponent}</Chip>
@@ -232,8 +257,8 @@ export function GameScreen({ id: raw }: { id: string }) {
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
               <a href="#verification" className="rounded-md border border-[#766951] px-4 py-2.5 text-sm font-semibold hover:border-brass hover:bg-brass/5">Replay & verify ↓</a>
-              <a href={`https://x.com/intent/post?text=${encodeURIComponent("I played Spies: a hidden-rank war game whose battles are judged on encrypted pieces. Check the Sepolia match and replay its proof.")}&url=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noreferrer" className="rounded-md border border-line px-4 py-2.5 text-sm font-semibold hover:bg-raised">Share match ↗</a>
-              <Link href="/play" className="rounded-md bg-brass px-4 py-2.5 text-sm font-bold text-ink hover:bg-[#ffe055]">Play again ↗</Link>
+              <a href={`https://x.com/intent/post?text=${encodeURIComponent("I played Spies: a hidden-rank war game whose battles are judged on encrypted pieces. Check the Sepolia match and replay its proof.")}&url=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noreferrer" className="rounded-md border border-line px-4 py-2.5 text-sm font-semibold hover:bg-raised">Share match →</a>
+              <Link href="/play" className="rounded-md bg-brass px-4 py-2.5 text-sm font-bold text-ink hover:bg-[#ffe055]">Play again →</Link>
             </div>
           </div>
         </section>
@@ -251,6 +276,13 @@ export function GameScreen({ id: raw }: { id: string }) {
               Join this game
             </button>
           )}
+          {side === 0 && (
+            <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-line pt-4">
+              <button onClick={() => { closeRoom(raw); router.push("/play"); }} className="rounded-md border border-line px-4 py-2 text-sm font-semibold hover:border-loss/60 hover:text-loss">Close this room</button>
+              <button onClick={() => { closeRoom(raw); router.push("/play"); }} className="rounded-md border border-line px-4 py-2 text-sm font-semibold hover:bg-raised">Play the computer instead</button>
+              <p className="w-full text-xs text-muted">Closing hides the room from the lobby. Nothing is staked, so an unused room costs nothing; if someone joins later you can simply resign.</p>
+            </div>
+          )}
         </Panel>
       )}
 
@@ -264,7 +296,8 @@ export function GameScreen({ id: raw }: { id: string }) {
 
       {(game.phase === Phase.Playing || game.phase === Phase.Finished) && (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="relative min-w-0">
+          <div className="relative min-w-0 self-start" data-tour="board">
+            <FlagAlert show={flagThreat} />
             <GameBoard
               tiles={tiles}
               perspective={perspective}
@@ -297,7 +330,7 @@ export function GameScreen({ id: raw }: { id: string }) {
           </div>
           <aside className="space-y-4">
             {game.phase === Phase.Playing && (
-              <Panel title={myTurn ? "Your move" : "Status"}>
+              <div data-tour="turn"><Panel title={myTurn ? "Your move" : "Status"}>
                 <p className="text-sm text-muted">
                   {pending ??
                     ref.status ??
@@ -331,11 +364,15 @@ export function GameScreen({ id: raw }: { id: string }) {
                 )}
                 {(actErr || ref.error) && <p className="mt-3 break-words text-xs text-loss">{actErr || ref.error}</p>}
                 <p className="mt-4 text-xs text-muted">Move {game.moves} · Tap an enemy piece to tag your guess (private to you). Blue tags are field intel: what the signed battle verdicts prove about that piece.</p>
-              </Panel>
+              </Panel></div>
             )}
-            <CapturedPieces pieces={pieces} side={side} mine={mine} revealed={revealed} />
-            {side !== null && <RankGuide pieces={pieces} side={side} mine={mine} />}
-            <RefereeFeed feed={ref.feed} history={battleLog.data} />
+            <MoveList moves={moveLog.data ?? []} me={side} names={side === null ? ["Gold", "Steel"] : side === 0 ? ["You", game.vsBot ? "Computer" : "Opponent"] : ["Opponent", "You"]} explorer={explorerTx} />
+            <FallenPieces groups={[0, 1].map((army) => ({
+              label: side === null ? `${army === 0 ? "Gold" : "Steel"} lost` : army === side ? "Your losses" : "Enemy losses",
+              ranks: pieces.filter((pc) => !pc.alive && Math.floor(pc.index / ARMY) === army).map((pc) => revealed[pc.index] ?? (side !== null && army === side ? mine[pc.index] : undefined)),
+            }))} />
+            {side !== null && <RankGuide alive={myAlive} />}
+            <div data-tour="referee"><RefereeFeed feed={ref.feed} history={battleLog.data} /></div>
             {game.phase === Phase.Finished && <div id="verification" className="scroll-mt-24"><VerifyPanel id={id} game={game} pieces={pieces} onRevealed={setRevealed} /></div>}
             <SponsorPanel id={id} game={game} side={side} />
             <p className="text-center text-xs text-muted">
@@ -344,49 +381,9 @@ export function GameScreen({ id: raw }: { id: string }) {
           </aside>
         </div>
       )}
+      <Tour id="game" steps={GAME_TOUR} open={tour.open} onClose={tour.close} />
     </Shell>
   );
-}
-
-function CapturedPieces({ pieces, side, mine, revealed }: { pieces: PieceView[]; side: 0 | 1 | null; mine: Record<number, number>; revealed: Record<number, number> }) {
-  const groups = [0, 1].map((army) => ({
-    label: side === null ? `${army === 0 ? "Gold" : "Steel"} lost` : army === side ? "Your losses" : "Enemy losses",
-    fallen: pieces.filter((piece) => !piece.alive && Math.floor(piece.index / ARMY) === army),
-    known: side !== null && army === side,
-  }));
-  return <Panel title="Fallen pieces">
-    <div className="space-y-4">
-      {groups.map((group) => <div key={group.label}>
-        <div className="mb-2 flex items-center justify-between text-xs"><span className="font-semibold text-muted">{group.label}</span><span className="font-mono text-muted">{group.fallen.length} / 21</span></div>
-        {group.fallen.length ? <div className="flex flex-wrap gap-1.5">
-          {group.fallen.map((piece) => {
-            const rank = revealed[piece.index] ?? (group.known ? mine[piece.index] : undefined);
-            return <span key={piece.index} aria-label={rank === undefined ? "Sealed fallen piece" : rankName(rank)} title={rank === undefined ? "Rank sealed until audit" : rankName(rank)} className={`grid h-10 w-9 place-items-center rounded border ${rank === undefined ? "border-steel/30 bg-steel/[.06]" : "border-brass/30 bg-brass/[.06]"}`}><FlatPiece rank={rank} sealed={rank === undefined} /></span>;
-          })}
-        </div> : <p className="text-xs text-muted/70">None yet</p>}
-      </div>)}
-    </div>
-  </Panel>;
-}
-
-/** Who beats whom, with how many of each rank you still have on the board. */
-function RankGuide({ pieces, side, mine }: { pieces: PieceView[]; side: 0 | 1; mine: Record<number, number> }) {
-  const alive: Record<number, number> = {};
-  for (const p of pieces) if (p.alive && Math.floor(p.index / ARMY) === side && mine[p.index] !== undefined) alive[mine[p.index]] = (alive[mine[p.index]] ?? 0) + 1;
-  return <details className="group rounded-xl border border-line bg-surface">
-    <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 font-display text-lg font-bold">Rank guide<span className="text-xs font-normal text-muted group-open:hidden">Show</span></summary>
-    <div className="px-5 pb-5">
-      <p className="mb-3 text-xs leading-relaxed text-muted">Higher rank wins. Equal ranks both fall. A Spy beats Sergeant and up, but loses to a Private. Anything captures the Flag.</p>
-      <ul className="grid gap-1">
-        {[...RANKS].reverse().map((r) => <li key={r.rank} className="flex items-center gap-2 text-xs">
-          <span className="grid h-7 w-6 place-items-center"><FlatPiece rank={r.rank} /></span>
-          <span className="w-12 font-mono font-bold text-brass">{r.short}</span>
-          <span className="flex-1 text-text/90">{r.name}</span>
-          <span className="font-mono text-muted">{alive[r.rank] ?? 0}/{r.count}</span>
-        </li>)}
-      </ul>
-    </div>
-  </details>;
 }
 
 function NotePicker({ current, onPick }: { current?: number; onPick: (r: number | null) => void }) {

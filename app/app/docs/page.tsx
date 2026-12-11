@@ -42,7 +42,7 @@ export default function Docs() {
             <p className="text-[11px] font-bold uppercase tracking-[.16em] text-brass">Real Sepolia match</p>
             <p className="mt-1 text-sm text-muted">Game #7 ended by a Flag capture after four signed battles. Replay its post-game audit.</p>
           </div>
-          <Link href="/game/7" className="shrink-0 text-sm font-bold text-brass underline-offset-4 hover:underline">Open game #7 ↗</Link>
+          <Link href="/game/7" className="shrink-0 text-sm font-bold text-brass underline-offset-4 hover:underline">Open game #7 →</Link>
         </div>
 
         <Section id="start" title="Getting started">

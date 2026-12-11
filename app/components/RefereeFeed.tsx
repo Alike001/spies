@@ -31,7 +31,7 @@ export function RefereeFeed({ feed, history = [] }: { feed: RefereeEntry[]; hist
             {history.map((b, i) => (
               <li key={b.tx} className="flex items-center justify-between gap-2 rounded-lg border border-line bg-ink/60 px-3 py-2 text-xs">
                 <span><span className="font-mono text-muted">#{i + 1}</span> <span className="font-semibold text-text">{VERDICT_LABEL[b.verdict] ?? "Verdict"}</span></span>
-                <a href={explorerTx(b.tx)} target="_blank" rel="noreferrer" className="text-win hover:underline">Signature ✓ ↗</a>
+                <a href={explorerTx(b.tx)} target="_blank" rel="noreferrer" className="text-win hover:underline">Signature ✓ →</a>
               </li>
             ))}
           </ol>
@@ -75,7 +75,7 @@ export function RefereeFeed({ feed, history = [] }: { feed: RefereeEntry[]; hist
                       {e.proofBytes ? <span>KMS proof {e.proofBytes} bytes</span> : <span />}
                       {e.tx && (
                         <a href={explorerTx(e.tx)} target="_blank" rel="noreferrer" className="text-steel hover:underline">
-                          settled tx ↗
+                          settled tx →
                         </a>
                       )}
                     </p>
