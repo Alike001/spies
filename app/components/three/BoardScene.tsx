@@ -114,7 +114,13 @@ function AnimatedPiece({ square, tile, selected, flash, perspective, disabled, o
   const ref = useRef<Group>(null);
   const [hovered, setHovered] = useState(false);
   const travel = useRef<{ fromX: number; fromZ: number; toX: number; toZ: number; elapsed: number } | null>(null);
-  const initial = useRef(positionOf(square));
+  // A piece that mounts mid-clash (a fallen attacker) starts where the clash is, not back on its own square.
+  const initial = useRef((() => {
+    const rest = positionOf(square);
+    if (approachTo === undefined) return rest;
+    const to = positionOf(approachTo);
+    return { x: rest.x + (to.x - rest.x) * 0.38, z: rest.z + (to.z - rest.z) * 0.38 };
+  })());
   // The parent is keyed by piece index, so a polled destination changes this prop without remounting.
   useEffect(() => {
     const g = ref.current;
@@ -202,7 +208,7 @@ function Battlefield(props: BoardProps & { coordinates?: boolean; battle?: Battl
     </RoundedBox>
     {squares.map((square) => <BoardSquare key={square} square={square} tile={props.tiles[square]} target={!!props.targets?.has(square)} home={!!props.homeRows?.has(square)} last={!!props.lastMove?.includes(square)} disabled={props.disabled} onSquare={props.onSquare} />)}
     {occupied.map(({ square, tile }) => <AnimatedPiece key={tile.piece} square={square} tile={tile} selected={props.selected === square} flash={!!props.flash?.has(square)} perspective={props.perspective} disabled={props.disabled} onSquare={props.onSquare} defeatedAt={defeated.has(tile.piece) ? props.battle?.settledAt : undefined} approachTo={props.battle && props.battle.stage !== "settled" && tile.piece === props.battle.attacker ? props.battle.to : undefined} reduceMotion={props.reduceMotion} showRanks={props.showRanks} />)}
-    {ghostPieces.map(({ piece, tile }) => tile && <AnimatedPiece key={`ghost-${piece}`} square={piece === props.battle?.attacker ? props.battle.from : props.battle!.to} tile={tile} selected={false} flash={false} perspective={props.perspective} disabled defeatedAt={props.battle?.settledAt} reduceMotion={props.reduceMotion} />)}
+    {ghostPieces.map(({ piece, tile }) => tile && <AnimatedPiece key={`ghost-${piece}`} square={piece === props.battle?.attacker ? props.battle.from : props.battle!.to} approachTo={piece === props.battle?.attacker ? props.battle.to : undefined} tile={tile} selected={false} flash={false} perspective={props.perspective} disabled defeatedAt={props.battle?.settledAt} reduceMotion={props.reduceMotion} />)}
     {props.coordinates !== false && <Coordinates />}
     {props.battle && <CipherRing battle={props.battle} reduceMotion={props.reduceMotion} />}
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.36, 0]} receiveShadow>

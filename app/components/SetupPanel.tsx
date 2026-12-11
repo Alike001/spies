@@ -78,15 +78,16 @@ export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; sid
         contractAddress: SPIES_ADDRESS,
         userAddress: sender,
       });
+      // Remember your own ranks before the transaction, so a slow or dropped receipt can't lose them.
+      const mine: Record<number, number> = {};
+      ranks.forEach((r, i) => (mine[side * 21 + i] = r));
+      saveArmy(id.toString(), address, mine);
       setStep("Sealing your army on-chain…");
       const fresh = { ...game, sessions: (sender === address ? game.sessions : side === 0 ? [session.address, game.sessions[1]] : [game.sessions[0], session.address]) as GameView["sessions"] };
       await send("sealArmy", [id, squares, enc.encryptedValues, enc.inputProof], {
         game: fresh,
         viaWallet: sender === address,
       });
-      const mine: Record<number, number> = {};
-      ranks.forEach((r, i) => (mine[side * 21 + i] = r));
-      saveArmy(id.toString(), address, mine);
       play("seal");
       setStep("Sealed. The referee is now checking your army is legal…");
     } catch (e) {
@@ -111,12 +112,12 @@ export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; sid
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-      <div>
+    <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-center">
+      <div className="mx-auto w-full min-w-0 lg:mx-0" style={{ maxWidth: "calc((100svh - 15rem) * 9 / 7)" }}>
         <GameBoard tiles={tiles} perspective={side} selected={picked} homeRows={home} onSquare={onSquare} disabled={!!step} />
         <p className="mt-3 text-center text-xs text-muted">Select a figurine, then choose another square in your three home rows to move or swap it.</p>
       </div>
-      <Panel title="Deploy your army">
+      <div className="w-full shrink-0 lg:w-[340px]"><Panel title="Deploy your army">
         <p className="text-sm leading-relaxed text-muted">
           Your opponent cannot read these ranks during play. After the game, anyone may reveal them for an audit.
         </p>
@@ -186,7 +187,7 @@ export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; sid
           </ul>
           <p className="mt-2">Higher rank wins. Equal ranks both fall. A Spy beats Sergeant and above, but a Private beats a Spy. Anyone captures the Flag.</p>
         </details>
-      </Panel>
+      </Panel></div>
     </div>
   );
 }
@@ -206,7 +207,7 @@ function ProofStrip({ proven }: { proven: boolean }) {
 export function Panel({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="rounded-xl border border-line bg-surface p-5">
-      <h2 className="font-display text-lg font-bold">{title}</h2>
+      <h2 className="font-serif text-xl text-[#f4ecdb]">{title}</h2>
       <div className="mt-2">{children}</div>
     </section>
   );

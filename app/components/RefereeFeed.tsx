@@ -63,13 +63,14 @@ export function RefereeFeed({ feed, history = [] }: { feed: RefereeEntry[]; hist
                         key={label}
                         className={clsx(
                           "rounded px-1.5 py-1 text-center text-[10px]",
-                          e.stage === "failed" ? "bg-loss/10 text-loss" : i <= n ? "bg-brass/15 text-brass" : i === n + 1 ? "animate-pulse bg-raised text-muted" : "bg-raised/60 text-muted/60",
+                          e.stage === "failed" ? "animate-pulse bg-[#3a2f12] text-[#e9c46a]" : i <= n ? "bg-brass/15 text-brass" : i === n + 1 ? "animate-pulse bg-raised text-muted" : "bg-raised/60 text-muted/60",
                         )}
                       >
                         {label}
                       </span>
                     ))}
                   </div>
+                  {e.stage === "failed" && <p className="mt-2 text-[10px] text-[#e9c46a]">The Zama network didn&apos;t answer yet. Retrying automatically…</p>}
                   {(e.proofBytes || e.tx) && (
                     <p className="mt-2 flex justify-between text-[10px] text-muted">
                       {e.proofBytes ? <span>KMS proof {e.proofBytes} bytes</span> : <span />}

@@ -39,6 +39,7 @@ export type GameView = {
 };
 
 const ZERO = "0x0000000000000000000000000000000000000000";
+let lastBalanceCheck = 0;
 const contract = { address: SPIES_ADDRESS, abi: spiesAbi } as const;
 /** Untyped view of the same contract, for the generic write dispatcher below. */
 const anyContract = { address: SPIES_ADDRESS, abi: spiesAbi as Abi } as const;
@@ -48,7 +49,7 @@ export function useGame(id: bigint | undefined) {
   return useQuery({
     queryKey: ["spies", "game", id?.toString()],
     enabled: !!client && id !== undefined,
-    refetchInterval: 3500,
+    refetchInterval: 2000,
     queryFn: async () => {
       const [g, pieces, board] = await Promise.all([
         client!.readContract({ ...contract, functionName: "getGame", args: [id!] }),
@@ -114,21 +115,29 @@ export function useSpiesWrite() {
         opts.game.sessions.some((s) => s.toLowerCase() === session.address.toLowerCase());
       let hash: Hex;
       if (useSession) {
-        const bal = await client.getBalance({ address: session.address });
+        // Check the one-tap key's balance at most once a minute: it saves a round trip on every move.
+        const fresh = Date.now() - lastBalanceCheck < 60_000;
+        const bal = fresh ? SESSION_MIN : await client.getBalance({ address: session.address });
+        if (!fresh) lastBalanceCheck = Date.now();
         if (bal < SESSION_MIN) {
           if (!wallet) throw new Error("Wallet not ready");
           const top = await wallet.sendTransaction({ to: session.address, value: SESSION_TOPUP });
           await client.waitForTransactionReceipt({ hash: top });
         }
         // Generic dispatcher: functionName/args are checked by the contract, not the type system.
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        hash = await sessionClient(address).writeContract({ ...anyContract, functionName, args, gas: opts.gas } as any);
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          hash = await sessionClient(address).writeContract({ ...anyContract, functionName, args, gas: opts.gas } as any);
+        } catch (e) {
+          lastBalanceCheck = 0; // re-check (and top up) the one-tap key next time
+          throw e;
+        }
       } else {
         if (!wallet) throw new Error("Wallet not ready");
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         hash = await wallet.writeContract({ ...anyContract, functionName, args, gas: opts.gas, value: opts.value } as any);
       }
-      const rc = await client.waitForTransactionReceipt({ hash });
+      const rc = await client.waitForTransactionReceipt({ hash, pollingInterval: 1_000 });
       if (rc.status !== "success") throw new Error(`Transaction reverted: ${hash}`);
       await qc.invalidateQueries({ queryKey: ["spies"] });
       return rc;

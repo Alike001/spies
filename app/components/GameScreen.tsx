@@ -23,9 +23,11 @@ import { useRouter } from "next/navigation";
 import { closeRoom } from "@/lib/rooms";
 import { deduce, describe } from "@/lib/intel";
 import { ARMY, COLS, ROWS, neighbours, rankName, rowOf, verdictText, Verdict, type VerdictCode, errMsg } from "@/lib/game";
-import { loadArmy } from "@/lib/army";
+import { loadArmy, saveArmy } from "@/lib/army";
+import { useDecryptValues } from "@zama-fhe/react-sdk";
+import type { PieceView } from "@/hooks/useSpies";
 import { loadNotes, saveNotes } from "@/lib/notes";
-import { BOT_ADDRESS, explorerTx } from "@/lib/contracts";
+import { BOT_ADDRESS, SPIES_ADDRESS, explorerTx } from "@/lib/contracts";
 
 const GAME_TOUR: TourStep[] = [
   { target: "board", title: "The live battlefield", body: "This board is read from the Sepolia contract every few seconds. Your figurines show the ranks only you can decrypt. The cloaked pieces are your opponent's encrypted army." },
@@ -47,6 +49,9 @@ export function GameScreen({ id: raw }: { id: string }) {
   const { send } = useSpiesWrite();
   const [selected, setSelected] = useState<number | null>(null);
   const [pending, setPending] = useState<string | null>(null);
+  const [sentAt, setSentAt] = useState<number | null>(null);
+  // The piece is drawn on its new square as soon as you move; the chain confirms it a block later.
+  const [optimistic, setOptimistic] = useState<{ piece: number; to: number } | null>(null);
   const [actErr, setActErr] = useState<string | null>(null);
   const [mine, setMine] = useState<Record<number, number>>({});
   const [notes, setNotes] = useState<Record<number, number>>({});
@@ -120,8 +125,9 @@ export function GameScreen({ id: raw }: { id: string }) {
     if (board[p.square] !== p.index + 1) continue;
     const pSide = Math.floor(p.index / ARMY);
     const r = revealed[p.index];
-    if (side === null ? pSide === 0 : pSide === side) tiles[p.square] = { kind: "mine", piece: p.index, rank: r ?? mine[p.index] };
-    else tiles[p.square] = { kind: "enemy", piece: p.index, note: notes[p.index], revealed: r, intel: describe(intel[p.index]) };
+    const at = optimistic?.piece === p.index ? optimistic.to : p.square;
+    if (side === null ? pSide === 0 : pSide === side) tiles[at] = { kind: "mine", piece: p.index, rank: r ?? mine[p.index] };
+    else tiles[at] = { kind: "enemy", piece: p.index, note: notes[p.index], revealed: r, intel: describe(intel[p.index]) };
   }
 
   const sel = selected !== null ? pieces[selected] : null;
@@ -140,6 +146,7 @@ export function GameScreen({ id: raw }: { id: string }) {
 
   async function act(label: string, fn: string, args: unknown[], gas?: bigint) {
     setPending(label);
+    setSentAt(Date.now());
     setActErr(null);
     try {
       await send(fn, args, { game, gas: gas ?? (game!.vsBot ? 3_000_000n : undefined) });
@@ -147,6 +154,8 @@ export function GameScreen({ id: raw }: { id: string }) {
       setActErr(errMsg(e));
     } finally {
       setPending(null);
+      setSentAt(null);
+      setOptimistic(null);
     }
   }
 
@@ -158,7 +167,8 @@ export function GameScreen({ id: raw }: { id: string }) {
       if (occ && mine[piece] === 0 && !confirm("Attack with your Flag? The Flag loses any battle it starts (unless it meets the enemy Flag), and losing it loses the game.")) return;
       setSelected(null);
       play(occ ? "clash" : "move");
-      return act(occ ? "Attacking…" : "Moving…", "move", [id, piece, s]);
+      if (!occ) setOptimistic({ piece, to: s });
+      return act(occ ? "Attacking" : "Moving", "move", [id, piece, s]);
     }
     if (occ && isMine(occ - 1)) {
       play("tap");
@@ -310,6 +320,7 @@ export function GameScreen({ id: raw }: { id: string }) {
       {game.phase === Phase.Setup && side !== null && (
         <div className="space-y-6">
           <SetupPanel id={id} game={game} side={side} />
+          {ref.error && <p className="rounded-lg border border-[#e9c46a]/30 bg-[#e9c46a]/5 px-4 py-3 text-xs text-[#e9c46a]">The referee hit a snag and will retry by itself: {ref.error}</p>}
           {ref.feed.length > 0 && <RefereeFeed feed={ref.feed} />}
         </div>
       )}
@@ -350,12 +361,15 @@ export function GameScreen({ id: raw }: { id: string }) {
             )}
           </div>
           <PlayerBar {...barFor(bottom)} />
+          {side !== null && game.sealed_[side] && Object.keys(mine).length === 0 && address && (
+            <RecoverRanks pieces={pieces.filter((pc) => Math.floor(pc.index / ARMY) === side)} onDone={(ranks) => { setMine(ranks); saveArmy(raw, address, ranks); }} />
+          )}
           </div>
           <aside className="w-full shrink-0 space-y-3 lg:w-[340px]">
             {game.phase === Phase.Playing && (
               <div data-tour="turn"><Panel title={myTurn ? "Your move" : "Status"}>
                 <p className="text-sm text-muted">
-                  {pending ??
+                  {(pending && `${pending} · confirming on Sepolia${sentAt ? ` (${Math.max(0, Math.round((now - sentAt) / 1000))}s)` : ""}. Blocks land every ~12 seconds${game.vsBot ? "; the computer replies in the same block" : ""}.`) ??
                     ref.status ??
                     (myTurn
                       ? sel
@@ -406,6 +420,32 @@ export function GameScreen({ id: raw }: { id: string }) {
       )}
       <Tour id="game" steps={GAME_TOUR} open={tour.open} onClose={tour.close} />
     </Shell>
+  );
+}
+
+/** Your ranks live in this browser after sealing. On another browser, decrypt them from the chain (one signature). */
+function RecoverRanks({ pieces, onDone }: { pieces: PieceView[]; onDone: (ranks: Record<number, number>) => void }) {
+  const [on, setOn] = useState(false);
+  const inputs = pieces.map((pc) => ({ encryptedValue: pc.rank, contractAddress: SPIES_ADDRESS }));
+  const q = useDecryptValues(inputs, { enabled: on });
+  useEffect(() => {
+    if (!q.data) return;
+    const ranks: Record<number, number> = {};
+    for (const pc of pieces) {
+      const v = q.data[pc.rank];
+      if (v !== undefined) ranks[pc.index] = Number(v);
+    }
+    onDone(ranks);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q.data]);
+  return (
+    <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brass/40 bg-brass/[.06] px-4 py-3 text-sm">
+      <p className="text-muted">This browser doesn&apos;t have your ranks. Only you can decrypt them.</p>
+      <button onClick={() => (on ? q.refetch() : setOn(true))} disabled={on && q.isFetching} className="rounded-full bg-brass px-4 py-1.5 text-xs font-bold text-ink hover:bg-[#ffe055] disabled:opacity-60">
+        {on && q.isFetching ? "Decrypting…" : q.error ? "Try again" : "Show my ranks (1 signature)"}
+      </button>
+      {q.error && <p className="w-full text-xs text-loss">{errMsg(q.error)}</p>}
+    </div>
   );
 }
 
