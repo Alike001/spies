@@ -161,7 +161,7 @@ function AnimatedPiece({ square, tile, selected, flash, perspective, disabled, o
       event.stopPropagation();
       if (!disabled) onSquare?.(square);
     }} onPointerOver={(event) => { event.stopPropagation(); setHovered(true); }} onPointerOut={() => setHovered(false)}>
-      <Figurine sealed={tile.kind === "enemy" && tile.revealed === undefined} rank={tile.kind === "mine" ? tile.rank : tile.revealed} selected={selected || hovered || flash} />
+      <Figurine enemy={tile.kind === "enemy"} sealed={tile.kind === "enemy" && tile.revealed === undefined} rank={tile.kind === "mine" ? tile.rank : tile.revealed} selected={selected || hovered || flash} />
     </group>
     {note !== undefined && <Html zIndexRange={[20, 0]} center position={[0, 1.09, 0]} distanceFactor={8} style={{ pointerEvents: "none" }}>
       <span className="rounded-sm border border-[#b7a37a] bg-[#e8d7af] px-1.5 py-0.5 text-[10px] font-bold text-[#3b3326] shadow-md">{rankShort(note)}?</span>

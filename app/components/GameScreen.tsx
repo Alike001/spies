@@ -24,7 +24,10 @@ import { closeRoom } from "@/lib/rooms";
 import { deduce, describe } from "@/lib/intel";
 import { ARMY, COLS, ROWS, neighbours, rankName, rowOf, verdictText, Verdict, type VerdictCode, errMsg } from "@/lib/game";
 import { loadArmy, saveArmy } from "@/lib/army";
-import { useDecryptValues } from "@zama-fhe/react-sdk";
+import { useDecryptPublicValues, useDecryptValues } from "@zama-fhe/react-sdk";
+import type { Hex } from "viem";
+import { buildReplay } from "@/lib/replay";
+import { ReplayBar } from "./ReplayBar";
 import type { PieceView } from "@/hooks/useSpies";
 import { loadNotes, saveNotes } from "@/lib/notes";
 import { BOT_ADDRESS, SPIES_ADDRESS, explorerTx } from "@/lib/contracts";
@@ -59,6 +62,9 @@ export function GameScreen({ id: raw }: { id: string }) {
   const [revealed, setRevealed] = useState<Record<number, number>>({});
   const [now, setNow] = useState(() => Date.now());
   const [dismissedBattle, setDismissedBattle] = useState<string | null>(null);
+  const [replayAt, setReplayAt] = useState<number | null>(null);
+  const [replayPlaying, setReplayPlaying] = useState(false);
+  const { mutateAsync: publicDecrypt } = useDecryptPublicValues();
   const battleLog = useBattles(id, data?.game.moves);
   const moveLog = useMoves(id, data?.game.moves, data?.game.battlePending);
   const router = useRouter();
@@ -101,6 +107,40 @@ export function GameScreen({ id: raw }: { id: string }) {
     setNotes(loadNotes(raw, address));
   }, [raw, address, sealedKey]);
 
+  // An audited game's ranks are public: decrypt them for everyone (no wallet), so the replay is unmasked.
+  const auditable = !!data && data.game.phase === Phase.Finished && data.game.revealed;
+  useEffect(() => {
+    if (!auditable || !data || Object.keys(revealed).length) return;
+    let live = true;
+    (async () => {
+      const handles = data.pieces.map((p) => p.rank).filter((h) => !/^0x0+$/.test(h)) as Hex[];
+      const out: Record<number, number> = {};
+      for (let i = 0; i < handles.length; i += 16) {
+        const r = await publicDecrypt(handles.slice(i, i + 16));
+        data.pieces.forEach((p) => {
+          const v = r.clearValues[p.rank as Hex];
+          if (v !== undefined) out[p.index] = Number(v);
+        });
+      }
+      if (live) setRevealed(out);
+    })().catch((e) => console.warn("audit decrypt failed", e));
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auditable]);
+  const frames = useMemo(
+    () => (data && moveLog.data && data.game.phase === Phase.Finished ? buildReplay(data.pieces.map((p) => p.square), moveLog.data) : null),
+    [data, moveLog.data],
+  );
+
+  // /game/7?replay opens straight into the replay (linked from the landing page).
+  const hasFrames = !!frames && frames.length > 1;
+  useEffect(() => {
+    if (!hasFrames || !new URLSearchParams(window.location.search).has("replay")) return;
+    setReplayAt(0);
+    setReplayPlaying(true);
+    setTimeout(() => document.getElementById("battlefield")?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+  }, [hasFrames]);
+
   if (isLoading) return <Shell><p className="text-muted">Loading game #{raw}…</p></Shell>;
   if (error || !data || !game || game.phase === Phase.None)
     return (
@@ -130,6 +170,17 @@ export function GameScreen({ id: raw }: { id: string }) {
     else tiles[at] = { kind: "enemy", piece: p.index, note: notes[p.index], revealed: r, intel: describe(intel[p.index]) };
   }
 
+  const replayFrame = replayAt !== null && frames ? frames[Math.min(replayAt, frames.length - 1)] : null;
+  if (replayFrame) {
+    for (const k of Object.keys(tiles)) delete tiles[Number(k)];
+    for (const [k, sq] of Object.entries(replayFrame.squares)) {
+      const i = Number(k);
+      const pSide = Math.floor(i / ARMY);
+      const r = revealed[i] ?? (isMine(i) ? mine[i] : undefined);
+      if (side === null ? pSide === 0 : pSide === side) tiles[sq] = { kind: "mine", piece: i, rank: r };
+      else tiles[sq] = { kind: "enemy", piece: i, revealed: r };
+    }
+  }
   const sel = selected !== null ? pieces[selected] : null;
   const targets = new Set<number>();
   if (myTurn && sel && sel.alive) {
@@ -287,9 +338,14 @@ export function GameScreen({ id: raw }: { id: string }) {
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted">{REASONS[game.reason] ?? "Match complete"}. The result is recorded on Sepolia. Open the audit to reveal ranks and check each signed battle verdict.</p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
-              <a href="#verification" className="rounded-md border border-[#766951] px-4 py-2.5 text-sm font-semibold hover:border-brass hover:bg-brass/5">Replay & verify ↓</a>
+              {frames && frames.length > 1 && (
+                <button onClick={() => { setReplayAt(0); setReplayPlaying(true); setTimeout(() => document.getElementById("battlefield")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }} className="rounded-md bg-brass px-4 py-2.5 text-sm font-bold text-ink hover:bg-[#ffe055]">
+                  ▶ Watch the {game.revealed ? "unmasked " : ""}replay
+                </button>
+              )}
+              <a href="#verification" className="rounded-md border border-[#766951] px-4 py-2.5 text-sm font-semibold hover:border-brass hover:bg-brass/5">Verify every battle ↓</a>
               <a href={`https://x.com/intent/post?text=${encodeURIComponent("I played Spies: a hidden-rank war game whose battles are judged on encrypted pieces. Check the Sepolia match and replay its proof.")}&url=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noreferrer" className="rounded-md border border-line px-4 py-2.5 text-sm font-semibold hover:bg-raised">Share match →</a>
-              <Link href="/play" className="rounded-md bg-brass px-4 py-2.5 text-sm font-bold text-ink hover:bg-[#ffe055]">Play again →</Link>
+              <Link href="/play" className="rounded-md border border-line px-4 py-2.5 text-sm font-semibold hover:bg-raised">Play again →</Link>
             </div>
           </div>
         </section>
@@ -328,8 +384,11 @@ export function GameScreen({ id: raw }: { id: string }) {
 
       {(game.phase === Phase.Playing || game.phase === Phase.Finished) && (
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-center">
-          <div className="mx-auto w-full min-w-0 lg:mx-0" style={{ maxWidth: "calc((100svh - 19rem) * 9 / 7)" }}>
+          <div id="battlefield" className="mx-auto w-full min-w-0 scroll-mt-20 lg:mx-0" style={{ maxWidth: "calc((100svh - 19rem) * 9 / 7)" }}>
           <FlagAlert show={flagThreat} />
+          {frames && replayAt !== null && (
+            <ReplayBar frames={frames} at={Math.min(replayAt, frames.length - 1)} setAt={setReplayAt} playing={replayPlaying} setPlaying={setReplayPlaying} ranks={revealed} hold={game.revealed && Object.keys(revealed).length === 0} names={side === 1 ? ["Opponent", "You"] : side === 0 ? ["You", game.vsBot ? "Computer" : "Opponent"] : ["Gold", "Steel"]} />
+          )}
           <PlayerBar {...barFor(top)} />
           <div className="relative my-2 min-w-0" data-tour="board">
             <GameBoard
@@ -338,7 +397,7 @@ export function GameScreen({ id: raw }: { id: string }) {
               selected={sel ? sel.square : null}
               targets={targets}
               flash={flash}
-              lastMove={lastMove}
+              lastMove={replayFrame ? (replayFrame.move ? [replayFrame.move.from, replayFrame.move.to] : null) : lastMove}
               onSquare={onSquare}
               disabled={!!pending || game.battlePending || game.phase === Phase.Finished}
               battle={visibleBattle}

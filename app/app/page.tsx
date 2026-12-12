@@ -158,6 +158,14 @@ export default function Home() {
             </div>
             <a href={explorerAddr(SPIES_ADDRESS)} target="_blank" rel="noreferrer" className="text-sm font-semibold text-steel underline-offset-4 hover:underline">Verified contract →</a>
           </div>
+          <Link href="/game/7?replay" className="group mt-8 flex flex-col gap-4 rounded-2xl border border-brass/40 bg-brass/[.05] p-6 transition hover:border-brass sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[.24em] text-win">Finished · audited · Game #7</p>
+              <p className="mt-2 font-serif text-2xl text-[#f4ecdb] sm:text-3xl">Replay a full Sepolia match, every rank unmasked.</p>
+              <p className="mt-2 max-w-2xl text-sm text-[#b9b2a3]">Two players, nine moves, won by capturing the Flag. After the game the ranks were published for audit, and each battle is re-judged against its KMS-signed verdict as you watch.</p>
+            </div>
+            <span className="shrink-0 rounded-full bg-brass px-5 py-2.5 text-sm font-bold text-ink group-hover:bg-[#ffe055]">▶ Watch the replay</span>
+          </Link>
           <LiveGames limit={4} />
         </div>
       </section>

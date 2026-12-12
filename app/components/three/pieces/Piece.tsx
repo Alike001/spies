@@ -5,9 +5,9 @@ import { ExtrudeGeometry, Shape } from "three";
 import { FlagPiece } from "./FlagPiece";
 import { SealedPiece } from "./SealedPiece";
 import { baseGeometry, contactGeometry, fieldGeometry, generalGeometry, officerGeometry, pawnGeometry, rimGeometry } from "./geometry";
-import { brass, contact, dark, eye, ivory, steel } from "./materials";
+import { brass, contact, dark, eye, ivory, slate, steel } from "./materials";
 
-export type FigurineProps = { rank?: number; sealed?: boolean; selected?: boolean; onClick?: () => void };
+export type FigurineProps = { rank?: number; sealed?: boolean; selected?: boolean; enemy?: boolean; onClick?: () => void };
 
 const starShape = new Shape();
 for (let i = 0; i < 10; i++) {
@@ -22,7 +22,8 @@ starShape.closePath();
 const starGeometry = new ExtrudeGeometry(starShape, { depth: 0.008, bevelEnabled: false });
 
 /** A single local figurine. The caller owns board position and orientation. */
-export function Figurine({ rank, sealed = false, selected = false, onClick }: FigurineProps) {
+export function Figurine({ rank, sealed = false, selected = false, enemy = false, onClick }: FigurineProps) {
+  const skin = enemy ? slate : ivory;
   const body = rank === undefined ? null : rank < 4 ? pawnGeometry : rank < 7 ? officerGeometry : rank < 10 ? fieldGeometry : generalGeometry;
   const scale = rank !== undefined && rank >= 10 ? 1 + (rank - 10) * 0.1 : rank !== undefined && rank >= 4 ? 1 + (rank - 4) * 0.023 : 1;
   const crown = useMemo(() => rank !== undefined && rank >= 10 ? Array.from({ length: rank - 9 }, (_, i) => {
@@ -36,28 +37,28 @@ export function Figurine({ rank, sealed = false, selected = false, onClick }: Fi
       <meshBasicMaterial color="#ffd208" transparent opacity={0.75} />
     </mesh>}
     <group position={[0, selected ? 0.07 : 0, 0]} scale={scale}>
-      <mesh geometry={baseGeometry} material={sealed ? dark : ivory} castShadow receiveShadow />
-      <mesh geometry={rimGeometry} material={sealed ? steel : brass} />
+      <mesh geometry={baseGeometry} material={sealed ? dark : skin} castShadow receiveShadow />
+      <mesh geometry={rimGeometry} material={sealed || enemy ? steel : brass} />
       {sealed || rank === undefined ? <SealedPiece /> : rank === 0 ? <FlagPiece /> : <>
-        <mesh geometry={body!} material={ivory} castShadow receiveShadow />
+        <mesh geometry={body!} material={skin} castShadow receiveShadow />
         {rank === 1 && <>
           <mesh position={[0, 0.63, 0.115]} material={dark}><sphereGeometry args={[0.11, 14, 10]} /></mesh>
           <mesh position={[0, 0.62, 0.213]} material={eye}><boxGeometry args={[0.09, 0.015, 0.012]} /></mesh>
-          <mesh position={[0, 0.55, 0]} material={ivory} rotation={[0, 0, Math.PI]}><coneGeometry args={[0.175, 0.34, 16]} /></mesh>
+          <mesh position={[0, 0.55, 0]} material={skin} rotation={[0, 0, Math.PI]}><coneGeometry args={[0.175, 0.34, 16]} /></mesh>
         </>}
-        {rank === 2 && <mesh position={[0, 0.66, 0]} material={ivory} castShadow><sphereGeometry args={[0.126, 16, 12]} /></mesh>}
+        {rank === 2 && <mesh position={[0, 0.66, 0]} material={skin} castShadow><sphereGeometry args={[0.126, 16, 12]} /></mesh>}
         {rank === 3 && <>
-          <mesh position={[0, 0.65, 0]} material={ivory} castShadow><sphereGeometry args={[0.13, 16, 10]} /></mesh>
+          <mesh position={[0, 0.65, 0]} material={skin} castShadow><sphereGeometry args={[0.13, 16, 10]} /></mesh>
           <mesh position={[0, 0.655, 0]} material={brass}><cylinderGeometry args={[0.155, 0.155, 0.035, 18]} /></mesh>
           <Insignia rank={rank} />
         </>}
         {rank >= 4 && rank <= 6 && <>
-          <mesh position={[0, 0.754, 0]} material={ivory} castShadow><coneGeometry args={[0.145, 0.19, 16]} /></mesh>
+          <mesh position={[0, 0.754, 0]} material={skin} castShadow><coneGeometry args={[0.145, 0.19, 16]} /></mesh>
           <mesh position={[0, 0.695, 0]} material={brass}><cylinderGeometry args={[0.18, 0.18, 0.025, 18]} /></mesh>
           <Insignia rank={rank} />
         </>}
         {rank >= 7 && rank <= 9 && <>
-          <mesh position={[0, 0.785, 0]} material={ivory} castShadow><sphereGeometry args={[0.15, 16, 10]} /></mesh>
+          <mesh position={[0, 0.785, 0]} material={skin} castShadow><sphereGeometry args={[0.15, 16, 10]} /></mesh>
           <mesh position={[0, 0.86, 0]} material={brass} rotation={[0, 0, -0.22]}><coneGeometry args={[0.053, 0.22, 10]} /></mesh>
           <Insignia rank={rank} />
         </>}
