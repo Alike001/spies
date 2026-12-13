@@ -50,12 +50,15 @@ async function main() {
   rc = await (await game.createGame(true)).wait();
   id = parse(rc, "GameCreated")[0].id as bigint;
   console.log(`1. createGame(vsBot) id=${id}  ${lap("createGame (bot army, FHE random)", s)}s  ${TX(rc.hash)}`);
+  }
+  if (!(await game.getGame(id)).sealed_[0]) {
 
   s = t0();
   const ranks = [...LEGAL].sort(() => Math.random() - 0.5);
   const inp = fhevm.createEncryptedInput(addr, me.address);
   ranks.forEach((r) => inp.add8(r));
-  const enc = await inp.encrypt();
+  // The testnet relayer is sometimes slow or drops the connection: retry like the app does.
+  const enc = await retry(() => inp.encrypt(), "relayer encrypt", 5, 5000);
   console.log(`2. encrypt army (client + relayer)  ${lap("encrypt 21 ranks", s)}s`);
 
   s = t0();

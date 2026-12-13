@@ -13,7 +13,7 @@ Spies is a two-player strategy game (think chess, but every piece is face down).
 - **Normal flag win:** [game #7](https://spies-lime.vercel.app/game/7) · [flag-capture settlement](https://sepolia.etherscan.io/tx/0xdb1fa3ea77e10d7b9557bf4e5d37277236f9d2f7d6cb7986e09c3b1194f7f6a6) · [audit reveal](https://sepolia.etherscan.io/tx/0x81d71a4ea8e8f49fabf2d51bddb00aade491e393cf1bb9a3d764183172a7a3dd) · 9 moves, 4 battles, all 42 ranks and verdicts independently checked
 - **Earlier full-round regression:** [game #4 audit](https://sepolia.etherscan.io/tx/0xe785b1c522632fdb4dd8de9076dc1fd31c25ed87009fad7a2b0205eafd2547d6) · 18 moves, 4 battles, finished by resignation
 - **Live battle proof:** [game #5 settlement](https://sepolia.etherscan.io/tx/0x0f2fa6b030718fa5aa1223ae7dcda9c86bdb75b07604d5105a1a734bcdf3aca4) · attacker wins, displayed by the battle cinematic after the chain confirmed the KMS-signed proof
-- **Video:** _Real-person pitch recording pending_
+- **Video:** [3-minute demo on YouTube](https://youtu.be/APAQLNQFiN4)
 - **Learn in five quick lessons (no wallet):** `/learn` · **Docs:** `/docs`
 
 ## The problem
