@@ -29,7 +29,7 @@ export default function Docs() {
           ))}
         </div>
       </nav>
-      <article className="prose-spies max-w-3xl">
+      <article className="prose-spies min-w-0 max-w-3xl">
         <p className="text-xs uppercase tracking-widest text-brass">Documentation</p>
         <h1 className="font-display text-4xl font-extrabold tracking-tight">Spies, explained</h1>
         <p className="mt-4 text-lg text-muted">

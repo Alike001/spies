@@ -6,7 +6,8 @@
 
 Spies is a two-player strategy game (think chess, but every piece is face down). When two pieces clash, **the blockchain is the referee**: it compares encrypted ranks with Zama FHE and announces only the result. During play, you know your own ranks; your opponent and the public chain cannot read them. After the game, anyone can reveal all ranks for an audit.
 
-- **Play:** [spies-lime.vercel.app](https://spies-lime.vercel.app)
+- **Play:** [spies-lime.vercel.app](https://spies-lime.vercel.app) · **[Practice](https://spies-lime.vercel.app/practice)** against the computer in your browser, no wallet needed
+- **Watch a full match, unmasked:** [game #7 replay](https://spies-lime.vercel.app/game/7?replay): every move with all 42 ranks revealed, each battle re-judged live against its KMS-signed verdict
 - **Contract (Sepolia, verified):** [`0x6E5f4a92783996fFFF2eBFF1750c587D3B7144dF`](https://sepolia.etherscan.io/address/0x6E5f4a92783996fFFF2eBFF1750c587D3B7144dF)
 - **Prize token:** cUSDTMock (ERC-7984) [`0x4E7B06D78965594eB5EF5414c357ca21E1554491`](https://sepolia.etherscan.io/address/0x4E7B06D78965594eB5EF5414c357ca21E1554491)
 - **Normal flag win:** [game #7](https://spies-lime.vercel.app/game/7) · [flag-capture settlement](https://sepolia.etherscan.io/tx/0xdb1fa3ea77e10d7b9557bf4e5d37277236f9d2f7d6cb7986e09c3b1194f7f6a6) · [audit reveal](https://sepolia.etherscan.io/tx/0x81d71a4ea8e8f49fabf2d51bddb00aade491e393cf1bb9a3d764183172a7a3dd) · 9 moves, 4 battles, all 42 ranks and verdicts independently checked
@@ -40,16 +41,20 @@ Higher rank wins; equal ranks both fall. A **Spy** beats Sergeant and above, but
 
 | Criterion | Where to look |
 |---|---|
-| **Gameplay & UX** | Procedural 3D figurines and playable board with a 2D fallback; battle camera, ciphertext ring and proof-stage cinematic; five-lesson Boot Camp (`/learn`); ready checklist; one-tap session keys; sound, private guess tags and spectating |
+| **Gameplay & UX** | Practice mode with no wallet (a computer that only uses what a human could see); chess-style move list, coordinates and player bars; 3D board with a Flat view; guided tours; procedural 3D figurines; battle camera, ciphertext ring and proof-stage cinematic; five-lesson Boot Camp (`/learn`); ready checklist; one-tap session keys; sound, private guess tags and spectating |
 | **Confidentiality** ("would it break if public?") | Ranks are `euint8` and hidden from opponents during play. Army legality, battle outcomes and flag-run checks reveal only their results. A post-game audit can reveal all ranks. If ranks were public during play, the hidden-rank game would break. |
-| **Fairness** | Army Proof (legal army without decrypting it); KMS-signed verdicts checked by `FHE.checkSignatures`; the computer's army is chosen from `FHE.randEuint8`; Replay & Verify re-judges every battle |
+| **Fairness** | Army Proof (legal army without decrypting it); KMS-signed verdicts checked by `FHE.checkSignatures`; the computer's army is chosen from `FHE.randEuint8`; Replay & Verify re-judges every battle, and the unmasked replay shows each check move by move |
 | **End-to-end on Sepolia** | Verified contract; game #7 ended by a normal Flag capture after 9 moves and 4 battles. All 42 ranks were revealed after the match and all four verdicts matched an independent rules check. Game #4 also passed the browser Replay & Verify panel. |
-| **Code quality** | 44 contract tests + 16 rule tests; the `Arbiter` library is reusable for any hidden-rank game; `scripts/play-round.ts` and `app/scripts/sdk-e2e.mts` exercise the real network |
+| **Code quality** | 44 contract tests + 37 app tests (rules, field intel, the practice computer, formations, replay reconstruction); the `Arbiter` library is reusable for any hidden-rank game; `scripts/play-round.ts` and `app/scripts/sdk-e2e.mts` exercise the real network |
 | **Real problem** | Hidden-rank games have always needed a third-person referee who sees both armies. Spies removes that person. |
 
-| Boot Camp | Lobby | Live board |
-|---|---|---|
-| ![Boot Camp](docs/assets/bootcamp.png) | ![Lobby](docs/assets/lobby.png) | ![Board](docs/assets/board.png) |
+| Practice board | Unmasked replay of game #7 |
+|---|---|
+| ![Practice board](docs/assets/board.png) | ![Replay](docs/assets/replay.png) |
+
+| Boot Camp | Lobby |
+|---|---|
+| ![Boot Camp](docs/assets/bootcamp.png) | ![Lobby](docs/assets/lobby.png) |
 
 ## Fairness
 
