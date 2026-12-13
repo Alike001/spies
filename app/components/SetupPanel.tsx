@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAccount } from "wagmi";
 import { useEncrypt } from "@zama-fhe/react-sdk";
 import { type Tile } from "./Board";
@@ -14,10 +14,13 @@ import { sessionAccount, SESSION_TOPUP } from "@/lib/session";
 import { useSpiesWrite, isZero, type GameView } from "@/hooks/useSpies";
 import { usePublicClient, useWalletClient } from "wagmi";
 
+const ENCRYPT_TRIES = 3;
+
 export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; side: 0 | 1 }) {
   const { address } = useAccount();
   const { send } = useSpiesWrite();
   const { mutateAsync: encrypt } = useEncrypt();
+  const { mutateAsync: warmEncrypt } = useEncrypt();
   const { data: wallet } = useWalletClient();
   const client = usePublicClient();
   const [layout, setLayout] = useState(() => {
@@ -28,7 +31,15 @@ export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; sid
   const [oneTap, setOneTap] = useState(true);
   const [step, setStep] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [elapsed, setElapsed] = useState(0);
   const [savedNote, setSavedNote] = useState<string | null>(null);
+  // Warm up while the player arranges the army: the first encryption downloads Zama's public key and
+  // starts the encryption worker, which on a slow connection is most of the wait. The result is thrown away.
+  useEffect(() => {
+    if (!address) return;
+    warmEncrypt({ values: [{ value: 0n, type: "euint8" }], contractAddress: SPIES_ADDRESS, userAddress: address }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [address]);
   const home = useMemo(() => new Set(homeSquares(side)), [side]);
 
   const tiles: Record<number, Tile> = {};
@@ -51,10 +62,32 @@ export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; sid
   async function seal() {
     if (!address || !client || !wallet) return;
     setErr(null);
+    const t0 = Date.now();
+    const tick = setInterval(() => setElapsed(Math.round((Date.now() - t0) / 1000)), 1000);
     try {
       const session = sessionAccount(address);
       const mySession = game.sessions[side];
-      let sender = address;
+      // Who will send sealArmy decides whose address the input proof is bound to. It is known before any
+      // transaction, so we encrypt first: a slow or failed encryption never costs a wallet pop-up or gas.
+      const sender = oneTap || (!isZero(mySession) && mySession.toLowerCase() === session.address.toLowerCase()) ? session.address : address;
+      const squares = [...layout.keys()];
+      const ranks = squares.map((s) => layout.get(s)!);
+      let enc: Awaited<ReturnType<typeof encrypt>> | undefined;
+      for (let attempt = 1; !enc; attempt++) {
+        setStep(attempt === 1
+          ? "Encrypting your 21 ranks in this browser. Zama's testnet takes up to a minute…"
+          : `Zama's network was slow to answer. Trying again (attempt ${attempt} of ${ENCRYPT_TRIES})…`);
+        try {
+          enc = await encrypt({
+            values: ranks.map((r) => ({ value: BigInt(r), type: "euint8" as const })),
+            contractAddress: SPIES_ADDRESS,
+            userAddress: sender,
+          });
+        } catch (e) {
+          if (attempt >= ENCRYPT_TRIES) throw new Error(`Zama's encryption service didn't answer after ${ENCRYPT_TRIES} tries (${errMsg(e)}). Nothing was sent and no gas was spent. Try again in a minute.`);
+          await new Promise((r) => setTimeout(r, 2000 * attempt));
+        }
+      }
       if (oneTap) {
         if (mySession.toLowerCase() !== session.address.toLowerCase()) {
           setStep("Turning on one-tap play (1/2: register the session key)…");
@@ -64,20 +97,9 @@ export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; sid
         if (bal < SESSION_TOPUP / 2n) {
           setStep("Turning on one-tap play (2/2: fund it with 0.003 test ETH)…");
           const h = await wallet.sendTransaction({ to: session.address, value: SESSION_TOPUP });
-          await client.waitForTransactionReceipt({ hash: h });
+          await client.waitForTransactionReceipt({ hash: h, pollingInterval: 1_000 });
         }
-        sender = session.address;
-      } else if (!isZero(mySession) && mySession.toLowerCase() === session.address.toLowerCase()) {
-        sender = session.address;
       }
-      const squares = [...layout.keys()];
-      const ranks = squares.map((s) => layout.get(s)!);
-      setStep("Encrypting your 21 ranks in this browser…");
-      const enc = await encrypt({
-        values: ranks.map((r) => ({ value: BigInt(r), type: "euint8" as const })),
-        contractAddress: SPIES_ADDRESS,
-        userAddress: sender,
-      });
       // Remember your own ranks before the transaction, so a slow or dropped receipt can't lose them.
       const mine: Record<number, number> = {};
       ranks.forEach((r, i) => (mine[side * 21 + i] = r));
@@ -93,6 +115,9 @@ export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; sid
     } catch (e) {
       setStep(null);
       setErr(errMsg(e));
+    } finally {
+      clearInterval(tick);
+      setElapsed(0);
     }
   }
 
@@ -173,7 +198,7 @@ export function SetupPanel({ id, game, side }: { id: bigint; game: GameView; sid
         >
           {step ? "Sealing in progress…" : "Seal my army"}
         </button>
-        {step && <p role="status" className="mt-3 rounded-md border border-brass/30 bg-brass/[.06] px-3 py-2 text-xs leading-relaxed text-brass">{step}</p>}
+        {step && <p role="status" className="mt-3 rounded-md border border-brass/30 bg-brass/[.06] px-3 py-2 text-xs leading-relaxed text-brass">{step}{elapsed > 3 && <span className="ml-1 tabular-nums opacity-70">({elapsed}s)</span>}</p>}
         {err && <p className="mt-3 break-words text-xs text-loss">{err}</p>}
         <details className="mt-5 text-xs text-muted">
           <summary className="cursor-pointer select-none text-text">Ranks & rules</summary>
