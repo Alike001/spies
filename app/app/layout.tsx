@@ -40,6 +40,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Providers>
           <Header />
           {children}
+          <p className="px-4 pb-6 pt-2 text-center text-[11px] text-[#8b8577]">This project is not audited, endorsed or operated by Zama. Use at your own risk.</p>
         </Providers>
       </body>
     </html>

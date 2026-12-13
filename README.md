@@ -2,6 +2,8 @@
 
 **The war game where every piece is a secret.**
 
+> This project is not audited, endorsed or operated by Zama. Use at your own risk.
+
 [![Spies: the war game where every piece is a secret](docs/assets/landing.png)](https://github.com/Alike001/spies)
 
 Spies is a two-player strategy game (think chess, but every piece is face down). When two pieces clash, **the blockchain is the referee**: it compares encrypted ranks with Zama FHE and announces only the result. During play, you know your own ranks; your opponent and the public chain cannot read them. After the game, anyone can reveal all ranks for an audit.
